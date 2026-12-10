@@ -2,6 +2,7 @@ import React, { useState, useEffect, useContext } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { ChatContext } from '../context/chatContext';
 import { AuthContext } from '../context/authContext';
+import api from '../utils/api';
 import MarkdownRenderer from '../components/MarkdownRenderer';
 import { generateSummaryPDFLazy } from '../utils/pdfLazyLoader';
 import { FiFileText, FiDownload, FiArrowLeft, FiLoader, FiMessageSquare } from 'react-icons/fi';
@@ -58,12 +59,7 @@ const SummaryPage = () => {
       setError(null);
       
       // First invalidate the cached summary
-      await fetch(`/api/chat/summary/${sessionId}`, {
-        method: 'DELETE',
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`,
-        },
-      });
+      await api.delete(`/api/chat/summary/${sessionId}`);
       
       // Then generate a new summary
       const data = await getChatSummary(sessionId);

@@ -1,5 +1,6 @@
 import React, { useState, useContext } from 'react';
 import { ChatContext } from '../context/chatContext';
+import api from '../utils/api';
 import MarkdownRenderer from './MarkdownRenderer';
 import { generateSummaryPDFLazy } from '../utils/pdfLazyLoader';
 import { FiFileText, FiDownload, FiX, FiLoader, FiShare2, FiExternalLink } from 'react-icons/fi';
@@ -206,12 +207,7 @@ const ChatSummary = ({ sessionId, isOpen, onClose }) => {
                       onClick={async () => {
                         try {
                           // Invalidate cache first
-                          await fetch(`/api/chat/summary/${sessionId}`, {
-                            method: 'DELETE',
-                            headers: {
-                              'Authorization': `Bearer ${localStorage.getItem('token')}`,
-                            },
-                          });
+                          await api.delete(`/api/chat/summary/${sessionId}`);
                           // Clear current data and regenerate
                           setSummaryData(null);
                           handleGenerateSummary();
