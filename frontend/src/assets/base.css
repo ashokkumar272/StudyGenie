@@ -26,17 +26,17 @@
   cursor: not-allowed;
 }
 
-/* Consistent spacing for chat areas */
+/* Consistent spacing for chat areas (horizontal padding lives on message columns) */
 .chat-content-area {
-  padding: 1rem;
+  padding: 0;
 }
 
 /* Focus States */
-button:focus-visible,
-input:focus-visible,
-textarea:focus-visible {
-  outline: 2px solid #4f46e5;
-  outline-offset: 2px;
+@layer base {
+  button:focus-visible {
+    outline: 2px solid #4f46e5;
+    outline-offset: 2px;
+  }
 }
 
 /* Scrollbar Styles */

@@ -1,91 +1,218 @@
 import React, { useState, useRef, useEffect, useContext } from "react";
 import PropTypes from "prop-types";
+import { useNavigate } from "react-router-dom";
+import { AuthContext } from "../context/authContext";
 import { ChatContext } from "../context/chatContext";
-import { FiTrash2, FiFileText } from "react-icons/fi";
+import {
+  Trash2,
+  FileText,
+  AlertCircle,
+  X,
+  MoreVertical,
+  LogOut,
+  User,
+  Menu,
+} from "lucide-react";
 import ChatMessageList from "./ChatMessageList";
 import ChatInput from "./ChatInput";
 import ModelSelector from "./ModelSelector";
 
+const iconBtnBase =
+  "inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-500 transition-colors disabled:pointer-events-none disabled:opacity-40";
+
 const MainChat = React.forwardRef(
-  ({ 
-    onThreadClick, 
-    hasThreads, 
-    onClearChat, 
-    onSummaryOpen,
-    isPanelOpen = false 
-  }, ref) => {
+  (
+    {
+      onThreadClick,
+      hasThreads,
+      onClearChat,
+      onSummaryOpen,
+      onOpenMobileSidebar,
+    },
+    ref
+  ) => {
+    const { user, logout } = useContext(AuthContext);
     const {
       messages,
+      chatSessions,
       loading,
+      isSending,
+      error,
+      clearError,
       sendMessage,
+      stopGeneration,
       currentSessionId,
       selectedAIModel,
       setSelectedAIModel,
     } = useContext(ChatContext);
 
     const [newMessage, setNewMessage] = useState("");
+    const [isMenuOpen, setIsMenuOpen] = useState(false);
     const messagesEndRef = useRef(null);
+    const menuRef = useRef(null);
+    const navigate = useNavigate();
 
-    // Scroll to bottom when messages change
     useEffect(() => {
-      if (messagesEndRef.current) {
-        messagesEndRef.current.scrollIntoView({ behavior: "smooth" });
-      }
-    }, [messages]);
+      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }, [messages, isSending]);
 
-    // Handle message submission
+    // Close 3-dot menu on outside click or Escape
+    useEffect(() => {
+      if (!isMenuOpen) return;
+
+      const handleClickOutside = (e) => {
+        if (menuRef.current && !menuRef.current.contains(e.target)) {
+          setIsMenuOpen(false);
+        }
+      };
+
+      const handleKeyDown = (e) => {
+        if (e.key === "Escape") {
+          setIsMenuOpen(false);
+        }
+      };
+
+      document.addEventListener("mousedown", handleClickOutside);
+      document.addEventListener("keydown", handleKeyDown);
+      return () => {
+        document.removeEventListener("mousedown", handleClickOutside);
+        document.removeEventListener("keydown", handleKeyDown);
+      };
+    }, [isMenuOpen]);
+
     const handleSubmit = async (e) => {
       e.preventDefault();
-      if (!newMessage.trim()) return;
-      await sendMessage(newMessage);
-      setNewMessage(""); // Clear input immediately after send
+      const text = newMessage;
+      if (!text.trim() || isSending) return;
+      setNewMessage("");
+      await sendMessage(text);
     };
 
-    // Handle clear chat
-    const handleClearChat = async () => {
-      if (
-        window.confirm("Are you sure you want to clear the conversation history?")
-      ) {
-        await onClearChat();
-      }
+    const handleLogout = () => {
+      setIsMenuOpen(false);
+      logout();
+      navigate("/login");
     };
 
-    // Handle summary open
-    const handleSummaryOpen = () => {
-      if (onSummaryOpen) {
-        onSummaryOpen();
-      }
-    };
-
-    // Expose methods to parent component
     React.useImperativeHandle(ref, () => ({
       clearInput: () => setNewMessage(""),
-      focusInput: () => {
-        // Focus logic can be implemented if needed
-      },
-    }));    return (
-      <div
-        className={`flex flex-col relative min-w-0 overflow-hidden ${
-          isPanelOpen 
-            ? "w-full sm:w-1/2 md:w-1/2 lg:w-1/2 max-w-full sm:max-w-1/2 md:max-w-1/2 lg:max-w-1/2 flex-none sm:flex-none md:flex-none lg:flex-none" 
-            : "flex-1 items-center w-full max-w-full lg:w-full lg:max-w-full lg:flex-1"
-        }`}
-      >
-        {/* Chat container - scrollable */}
-        <div
-          className={`flex-1 overflow-auto chat-content-area bg-white rounded-lg shadow-sm transition-all duration-200 hover:shadow-md w-full max-w-full ${
-            isPanelOpen 
-              ? "sm:mx-1 lg:mx-1" 
-              : "sm:mx-2 lg:mx-2 lg:w-[70%] lg:max-w-[70%]"
-          }`}
-        >
-          {messages.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-full text-center text-gray-500">
-              <h2 className="text-2xl font-bold mb-2">
-                Welcome to AI Chatbot
+      focusInput: () => {},
+    }));
+
+    const userInitial = (user?.name?.[0] || user?.email?.[0] || "").toUpperCase();
+
+    return (
+      <div className="flex h-full min-w-0 flex-col bg-[#f7f7f5]">
+        {/* Header – model selector, chat actions, and 3-dot user menu */}
+        <div className="flex h-12 flex-shrink-0 items-center justify-between px-3">
+          <div className="flex min-w-0 items-center gap-1">
+            {onOpenMobileSidebar && (
+              <button
+                type="button"
+                onClick={onOpenMobileSidebar}
+                className={`${iconBtnBase} lg:hidden hover:bg-gray-200/60 hover:text-gray-900`}
+                title="Open menu"
+                aria-label="Open menu"
+              >
+                <Menu size={18} />
+              </button>
+            )}
+            <ModelSelector
+              selectedModel={selectedAIModel}
+              onModelChange={setSelectedAIModel}
+            />
+          </div>
+
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => onSummaryOpen && onSummaryOpen()}
+              className={`${iconBtnBase} hover:bg-gray-200/60 hover:text-gray-900`}
+              title="Chat summary"
+              aria-label="Chat summary"
+              disabled={!currentSessionId || messages.length === 0}
+            >
+              <FileText size={18} />
+            </button>
+            <button
+              type="button"
+              onClick={onClearChat}
+              className={`${iconBtnBase} hover:bg-red-50 hover:text-red-600`}
+              title="Clear conversation history"
+              aria-label="Clear conversation history"
+              disabled={isSending || (messages.length === 0 && chatSessions.length === 0)}
+            >
+              <Trash2 size={18} />
+            </button>
+
+            {/* 3-dot user & logout menu */}
+            <div className="relative" ref={menuRef}>
+              <button
+                type="button"
+                onClick={() => setIsMenuOpen((prev) => !prev)}
+                className={`${iconBtnBase} hover:bg-gray-200/60 hover:text-gray-900 ${
+                  isMenuOpen ? "bg-gray-200/60 text-gray-900" : ""
+                }`}
+                title="Account menu"
+                aria-label="Account menu"
+                aria-haspopup="menu"
+                aria-expanded={isMenuOpen}
+              >
+                <MoreVertical size={18} />
+              </button>
+
+              {isMenuOpen && (
+                <div
+                  role="menu"
+                  aria-label="User menu"
+                  className="absolute right-0 top-full z-30 mt-1.5 w-60 overflow-hidden rounded-xl border border-gray-200 bg-white py-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.08)]"
+                >
+                  <div className="flex items-center gap-2.5 border-b border-gray-100 px-3.5 py-2.5">
+                    <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-indigo-50 text-xs font-semibold text-indigo-600">
+                      {userInitial || <User size={15} />}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium text-gray-900">
+                        {user?.name || "Account"}
+                      </p>
+                      {user?.email && (
+                        <p className="truncate text-xs text-gray-500">
+                          {user.email}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="px-1.5 pt-1">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={handleLogout}
+                      className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm font-medium text-red-600 transition-colors hover:bg-red-50"
+                    >
+                      <LogOut size={16} className="flex-shrink-0" />
+                      <span>Log out</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Scrollable conversation */}
+        <div className="chat-content-area min-h-0 flex-1 overflow-y-auto">
+          {loading && messages.length === 0 ? (
+            <div className="flex h-full items-center justify-center text-sm text-gray-400">
+              Loading conversation…
+            </div>
+          ) : messages.length === 0 ? (
+            <div className="flex h-full flex-col items-center justify-center px-6 text-center">
+              <h2 className="mb-2 text-3xl font-semibold tracking-tight text-gray-900">
+                What can I help you study?
               </h2>
-              <p className="mb-6">
-                Ask me anything and I'll do my best to help!
+              <p className="text-gray-500">
+                Ask anything. Select any part of an answer to dig deeper in a side chat.
               </p>
             </div>
           ) : (
@@ -97,61 +224,50 @@ const MainChat = React.forwardRef(
                 showThreadIcon={true}
                 variant="main"
               />
-              {loading && (
-                <div className="flex items-start gap-3 p-4">
-                  <div className="w-9 h-9 rounded-full bg-indigo-100 flex items-center justify-center">
-                    <svg className="w-5 h-5 text-indigo-500 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                      <circle cx="12" cy="12" r="10" strokeOpacity="0.2" />
-                      <path d="M12 2a10 10 0 0 1 10 10" />
-                    </svg>
-                  </div>
-                  <div className="flex flex-col">
-                    <div className="bg-indigo-50 text-indigo-700 px-4 py-3 rounded-xl shadow-sm max-w-[80vw] sm:max-w-lg animate-pulse">
-                      <span className="block">Working...</span>
-                    </div>
-                  </div>
+              {isSending && (
+                <div className="mx-auto flex w-full max-w-3xl items-center gap-2 px-4 py-3 text-sm text-gray-500">
+                  <span className="flex gap-1">
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-gray-400 [animation-delay:-0.3s]" />
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-gray-400 [animation-delay:-0.15s]" />
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-gray-400" />
+                  </span>
+                  Thinking…
                 </div>
               )}
             </>
           )}
-          <div ref={messagesEndRef} />
-        </div>        {/* Input area - fixed at bottom */}
-        <div className={`p-3 lg:p-4 sticky bottom-0 z-10 mt-auto w-full max-w-full ${
-          isPanelOpen 
-            ? "" 
-            : "lg:w-[70%] lg:max-w-[70%]"
-        }`}>
-          <div className="flex items-center gap-1 w-full max-w-full">
-            <button
-              onClick={handleClearChat}
-              className="p-2 text-gray-500 hover:text-red-500 hover:bg-red-50 rounded-full transition-all duration-200 hover:scale-105 flex-shrink-0"
-              title="Clear conversation"
-            >
-              <FiTrash2 size={20} />
-            </button>
+          <div ref={messagesEndRef} className="h-4" />
+        </div>
 
-            <button
-              onClick={handleSummaryOpen}
-              className="p-2 text-gray-500 hover:text-blue-500 hover:bg-blue-50 rounded-full transition-all duration-200 hover:scale-105 disabled:opacity-50 disabled:hover:scale-100 disabled:hover:bg-transparent flex-shrink-0"
-              title="Chat summary"
-              disabled={!currentSessionId || messages.length === 0}
-            >
-              <FiFileText size={20} />
-            </button>
-
-            <ModelSelector
-              selectedModel={selectedAIModel}
-              onModelChange={setSelectedAIModel}
-              className="flex-shrink-0"
-            />
-
+        {/* Floating input + dismissible error alert */}
+        <div className="flex-shrink-0 bg-gradient-to-t from-[#f7f7f5] via-[#f7f7f5] to-[#f7f7f5]/0 px-4 pb-4 pt-2">
+          <div className="mx-auto w-full max-w-3xl">
+            {error && (
+              <div
+                role="alert"
+                className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs text-red-700"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <AlertCircle size={14} className="flex-shrink-0" />
+                  <span className="truncate">{error}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={clearError}
+                  className="inline-flex h-5 w-5 flex-shrink-0 items-center justify-center rounded text-red-500 hover:bg-red-100 hover:text-red-700"
+                  aria-label="Dismiss error"
+                >
+                  <X size={13} />
+                </button>
+              </div>
+            )}
             <ChatInput
               value={newMessage}
               onChange={(e) => setNewMessage(e.target.value)}
               onSubmit={handleSubmit}
-              disabled={false}
-              placeholder="Type your message..."
-              className="flex-1 min-w-0"
+              loading={isSending}
+              onStop={stopGeneration}
+              placeholder="Message StudyGenie…"
             />
           </div>
         </div>
@@ -165,7 +281,7 @@ MainChat.propTypes = {
   hasThreads: PropTypes.func,
   onClearChat: PropTypes.func.isRequired,
   onSummaryOpen: PropTypes.func,
-  isPanelOpen: PropTypes.bool,
+  onOpenMobileSidebar: PropTypes.func,
 };
 
 MainChat.displayName = "MainChat";

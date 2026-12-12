@@ -5,12 +5,12 @@ const ai = new GoogleGenAI({
   apiKey: process.env.GEMINI_API_KEY,
 });
 
-const callGeminiAPI = async (contents, generationConfig = { temperature: 0.7, maxOutputTokens: 800 }) => {
-  // The SDK expects 'contents' as an array of message objects
+const callGeminiAPI = async (contents, config = { temperature: 0.7 }) => {
+  // The @google/genai SDK expects 'contents' and optional 'config'
   const response = await ai.models.generateContent({
     model: "gemini-2.5-flash",
     contents,
-    generationConfig,
+    config,
   });
   return response;
 };

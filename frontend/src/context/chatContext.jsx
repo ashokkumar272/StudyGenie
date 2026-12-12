@@ -1,4 +1,4 @@
-import React, { createContext, useState, useEffect, useContext } from 'react';
+import React, { createContext, useState, useEffect, useContext, useRef } from 'react';
 import api from '../utils/api';
 import { AuthContext } from './authContext';
 
@@ -8,11 +8,20 @@ export const ChatProvider = ({ children }) => {
   const { isAuthenticated, token } = useContext(AuthContext);
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [isSending, setIsSending] = useState(false);
+  const abortRef = useRef(null);
+  const sideAbortRef = useRef(null);
+  const currentSessionIdRef = useRef(null);
   const [error, setError] = useState(null);
   const [chatSessions, setChatSessions] = useState([]);
   const [currentSessionId, setCurrentSessionId] = useState(null);
   const [sideThreads, setSideThreads] = useState([]); // Store message IDs that have side threads
   const [selectedAIModel, setSelectedAIModel] = useState('gemini'); // Default to Gemini
+  // Keep a ref of currentSessionId to avoid stale-closure races during async init
+  useEffect(() => {
+    currentSessionIdRef.current = currentSessionId;
+  }, [currentSessionId]);
+
   // Fetch chat history when user is authenticated
   useEffect(() => {
     if (isAuthenticated) {
@@ -20,13 +29,14 @@ export const ChatProvider = ({ children }) => {
     } else {
       setMessages([]);
       setChatSessions([]);
+      setSideThreads([]);
       setCurrentSessionId(null);
     }
   }, [isAuthenticated]);
   // Fetch chat sessions
-  const fetchChatSessions = async () => {
+  const fetchChatSessions = async ({ reloadMessages = true } = {}) => {
     try {
-      setLoading(true);
+      if (reloadMessages) setLoading(true);
       const res = await api.get('/api/chat/sessions');
       
       if (!res.data) {
@@ -34,16 +44,19 @@ export const ChatProvider = ({ children }) => {
       }
       
       setChatSessions(res.data);
+
+      if (!reloadMessages) return;
       
+      const activeSessionId = currentSessionIdRef.current;
       // If there are sessions and no current session is selected,
       // select the most recent one
-      if (res.data.length > 0 && !currentSessionId) {
+      if (res.data.length > 0 && !activeSessionId) {
         setCurrentSessionId(res.data[0]._id);
         await fetchSessionMessages(res.data[0]._id);
-      } else if (currentSessionId) {
-        const sessionExists = res.data.some(session => session._id === currentSessionId);
+      } else if (activeSessionId) {
+        const sessionExists = res.data.some(session => session._id === activeSessionId);
         if (sessionExists) {
-          await fetchSessionMessages(currentSessionId);
+          await fetchSessionMessages(activeSessionId);
         } else if (res.data.length > 0) {
           // If current session doesn't exist anymore, select the most recent one
           setCurrentSessionId(res.data[0]._id);
@@ -56,9 +69,9 @@ export const ChatProvider = ({ children }) => {
       }
     } catch (err) {
       console.error('Fetch chat sessions error:', err);
-      setError('Failed to load chat sessions');
+      if (reloadMessages) setError('Failed to load chat sessions');
     } finally {
-      setLoading(false);
+      if (reloadMessages) setLoading(false);
     }
   };  // Fetch messages for a specific session
   const fetchSessionMessages = async (sessionId) => {
@@ -69,6 +82,9 @@ export const ChatProvider = ({ children }) => {
     
     try {
       setLoading(true);
+      setError(null);
+      currentSessionIdRef.current = sessionId;
+      setCurrentSessionId(sessionId);
       const res = await api.get(`/api/chat/session/${sessionId}`);
       
       if (!res.data) {
@@ -76,7 +92,6 @@ export const ChatProvider = ({ children }) => {
       }
       
       setMessages(res.data);
-      setCurrentSessionId(sessionId);
       
       // Also fetch side threads for this session
       await fetchSideThreads(sessionId);
@@ -161,12 +176,14 @@ export const ChatProvider = ({ children }) => {
         return false;
       }
       
-      setLoading(true);
+      setError(null);
+      setIsSending(true);
       
       // If no session exists, create a new one
       const sessionId = currentSessionId || Date.now().toString();
       
       if (!currentSessionId) {
+        currentSessionIdRef.current = sessionId;
         setCurrentSessionId(sessionId);
       }
       
@@ -181,11 +198,13 @@ export const ChatProvider = ({ children }) => {
       
       setMessages((prev) => [...prev, userMessage]);
         // Send to API
+      const controller = new AbortController();
+      abortRef.current = controller;
       const res = await api.post('/api/chat', { 
         content, 
         chatSessionId: sessionId,
         aiModel: selectedAIModel
-      });
+      }, { signal: controller.signal });
       
       if (!res.data || !res.data.message) {
         throw new Error('Invalid response from server');
@@ -197,22 +216,37 @@ export const ChatProvider = ({ children }) => {
         role: 'assistant',
         content: res.data.message,
         chatSessionId: sessionId,
+        aiModel: res.data.aiModel || selectedAIModel,
         timestamp: new Date().toISOString()
       };
       
       setMessages((prev) => [...prev, aiMessage]);
       
-      // Refresh chat sessions list
-      fetchChatSessions();
+      // Refresh chat sessions list in sidebar without reloading messages
+      fetchChatSessions({ reloadMessages: false });
       
       return true;
     } catch (err) {
+      if (err?.code === 'ERR_CANCELED' || err?.name === 'CanceledError') {
+        return false; // stopped by the user
+      }
       console.error('Send message error:', err);
-      setError('Failed to send message');
+      setError('Failed to send message. Please try again.');
       return false;
     } finally {
-      setLoading(false);
+      abortRef.current = null;
+      setIsSending(false);
     }
+  };
+
+  // Stop an in-flight main-chat request
+  const stopGeneration = () => {
+    if (abortRef.current) abortRef.current.abort();
+  };
+
+  // Stop an in-flight side-chat request
+  const stopSideThreadGeneration = () => {
+    if (sideAbortRef.current) sideAbortRef.current.abort();
   };
   // Clear all chat history
   const clearChatHistory = async () => {
@@ -221,6 +255,9 @@ export const ChatProvider = ({ children }) => {
       await api.delete('/api/chat/history');
       setMessages([]);
       setChatSessions([]);
+      setSideThreads([]);
+      setError(null);
+      currentSessionIdRef.current = null;
       setCurrentSessionId(null);
       return true;
     } catch (err) {
@@ -239,22 +276,23 @@ export const ChatProvider = ({ children }) => {
     }
     
     try {
-      setLoading(true);
       await api.delete(`/api/chat/session/${sessionId}`);
       
       // Update sessions list
-      setChatSessions(prev => prev.filter(session => session._id !== sessionId));
+      const remainingSessions = chatSessions.filter(session => session._id !== sessionId);
+      setChatSessions(remainingSessions);
       
       // If the current session was deleted, set to null or select a different one
       if (currentSessionId === sessionId) {
-        // Select the most recent session if available
-        const remainingSessions = chatSessions.filter(session => session._id !== sessionId);
         if (remainingSessions.length > 0) {
+          currentSessionIdRef.current = remainingSessions[0]._id;
           setCurrentSessionId(remainingSessions[0]._id);
           await fetchSessionMessages(remainingSessions[0]._id);
         } else {
+          currentSessionIdRef.current = null;
           setCurrentSessionId(null);
           setMessages([]);
+          setSideThreads([]);
         }
       }
       
@@ -263,8 +301,6 @@ export const ChatProvider = ({ children }) => {
       console.error('Delete session error:', err);
       setError('Failed to delete chat session');
       return false;
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -272,8 +308,11 @@ export const ChatProvider = ({ children }) => {
   const startNewSession = () => {
     try {
       const newSessionId = Date.now().toString();
+      currentSessionIdRef.current = newSessionId;
       setCurrentSessionId(newSessionId);
       setMessages([]);
+      setSideThreads([]);
+      setError(null);
       
       // Add the new session to the chatSessions list
       const newSession = {
@@ -304,7 +343,7 @@ export const ChatProvider = ({ children }) => {
         };
       }
       
-      setLoading(true);
+      setIsSending(true);
       
       // Use current session or create a new one
       const sessionId = currentSessionId || Date.now().toString();
@@ -355,7 +394,7 @@ export const ChatProvider = ({ children }) => {
         setMessages((prev) => [...prev, aiMessage]);
         
         // Refresh chat sessions list
-        fetchChatSessions();
+        fetchChatSessions({ reloadMessages: false });
         
         // Return the response data for the side panel
         return {
@@ -387,7 +426,7 @@ export const ChatProvider = ({ children }) => {
       setError('Failed to send follow-up message');
       return false;
     } finally {
-      setLoading(false);
+      setIsSending(false);
     }
   };  // Send side thread message
   const sendSideThreadMessage = async ({ mainThreadId, linkedToMessageId, selectedText, userQuery }) => {
@@ -396,13 +435,15 @@ export const ChatProvider = ({ children }) => {
         throw new Error('Missing required information for side thread');
       }
       
+      const controller = new AbortController();
+      sideAbortRef.current = controller;
       const res = await api.post('/api/chat/side-thread', {
         mainThreadId,
         linkedToMessageId,
         selectedText,
         userQuery,
         aiModel: selectedAIModel
-      });
+      }, { signal: controller.signal });
       
       if (!res.data || !res.data.message) {
         throw new Error('Invalid response from server');
@@ -415,11 +456,17 @@ export const ChatProvider = ({ children }) => {
         messageId: res.data.messageId,
         message: res.data.message,
         sideThreadId: res.data.sideThreadId,
-        userMessageId: res.data.userMessageId
+        userMessageId: res.data.userMessageId,
+        aiModel: res.data.aiModel || selectedAIModel
       };
     } catch (err) {
+      if (err?.code === 'ERR_CANCELED' || err?.name === 'CanceledError') {
+        return { canceled: true };
+      }
       console.error('Send side thread message error:', err);
       throw err;
+    } finally {
+      sideAbortRef.current = null;
     }
   };
   // Get chat summary for a session
@@ -429,7 +476,6 @@ export const ChatProvider = ({ children }) => {
         throw new Error('Session ID is required');
       }
       
-      setLoading(true);
       const res = await api.get(`/api/chat/summary/${sessionId}`);
       
       if (!res.data) {
@@ -439,10 +485,7 @@ export const ChatProvider = ({ children }) => {
       return res.data;
     } catch (err) {
       console.error('Get chat summary error:', err);
-      setError('Failed to generate chat summary');
       throw err;
-    } finally {
-      setLoading(false);
     }
   };
   // Clear error
@@ -453,13 +496,17 @@ export const ChatProvider = ({ children }) => {
       value={{
         messages,
         loading,
+        isSending,
         error,
         chatSessions,
         currentSessionId,
         sideThreads,
         selectedAIModel,
         setSelectedAIModel,
-        sendMessage,        sendFollowupQuestion,
+        sendMessage,
+        stopGeneration,
+        stopSideThreadGeneration,
+        sendFollowupQuestion,
         sendSideThreadMessage,
         fetchSideThreadMessages,
         fetchSideThreadSelections,

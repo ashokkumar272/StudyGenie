@@ -1,8 +1,8 @@
-import React, { useState, useContext } from 'react';
+import { useState, useContext } from 'react';
 import { AuthContext } from '../context/authContext';
 import { ChatContext } from '../context/chatContext';
 import { Link, useNavigate } from 'react-router-dom';
-import api from '../utils/api';
+import BrandLogo from '../components/BrandLogo';
 
 const Register = () => {
   const { register, error, clearError, loading } = useContext(AuthContext);
@@ -60,7 +60,8 @@ const Register = () => {
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-md w-full space-y-8">
-        <div>
+        <div className="flex flex-col items-center">
+          <BrandLogo size="md" />
           <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900">
             Create your account
           </h2>

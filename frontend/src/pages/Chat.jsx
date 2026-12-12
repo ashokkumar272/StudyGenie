@@ -1,4 +1,5 @@
-import { useState, useRef, useEffect, useContext } from "react";
+import { useState, useRef, useEffect, useContext, useCallback } from "react";
+import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 import { useNavigate, useParams } from "react-router-dom";
 import { AuthContext } from "../context/authContext";
 import { ChatContext } from "../context/chatContext";
@@ -6,25 +7,29 @@ import ChatHistory from "../components/ChatHistory";
 import SideChat from "../components/SideChat";
 import ChatSummary from "../components/ChatSummary";
 import MainChat from "../components/MainChat";
+import MobileSidebar from "../components/MobileSidebar";
 
 const Chat = () => {
-  const { isAuthenticated, user, logout } = useContext(AuthContext);
+  const { isAuthenticated } = useContext(AuthContext);
   const {
-    messages,
-    loading,
-    sendMessage,
     sendFollowupQuestion,
     clearChatHistory,
-    startNewSession,
     currentSessionId,
     sideThreads,
     fetchSideThreadMessages,
     fetchSideThreadSelections,
     fetchSessionMessages,
-  } = useContext(ChatContext);  const [isPanelOpen, setIsPanelOpen] = useState(false);
+  } = useContext(ChatContext);
+  const [isPanelOpen, setIsPanelOpen] = useState(false);
   const [summaryOpen, setSummaryOpen] = useState(false);
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const sidePanelRef = useRef(null);
+  const lastSideSize = useRef(40); // remembered width (%) of the side chat
   const sideChatRef = useRef(null);
   const mainChatRef = useRef(null);
+  const prevSessionParamRef = useRef(undefined);
+  const prevActiveSessionRef = useRef(currentSessionId);
   const navigate = useNavigate();
   const { sessionId } = useParams();
 
@@ -35,43 +40,63 @@ const Chat = () => {
     }
   }, [isAuthenticated, navigate]);
 
-  // Handle URL-based session management
+  // Handle URL-based session management without resurrecting deleted sessions
   useEffect(() => {
-    if (isAuthenticated && sessionId && sessionId !== currentSessionId) {
-      // Load the session from URL parameter
-      fetchSessionMessages(sessionId);
-    } else if (isAuthenticated && !sessionId && currentSessionId) {
-      // Redirect to current session URL if we have a session but no URL param
+    if (!isAuthenticated) return;
+    const urlChanged = prevSessionParamRef.current !== sessionId;
+    prevSessionParamRef.current = sessionId;
+
+    if (urlChanged) {
+      if (sessionId && sessionId !== currentSessionId) {
+        fetchSessionMessages(sessionId);
+      }
+    } else if (currentSessionId && sessionId !== currentSessionId) {
       navigate(`/chat/${currentSessionId}`, { replace: true });
+    } else if (!currentSessionId && sessionId) {
+      navigate("/chat", { replace: true });
     }
   }, [
     isAuthenticated,
     sessionId,
     currentSessionId,
     fetchSessionMessages,
-    navigate,  ]);
+    navigate,
+  ]);
+
+  // Close the side-chat panel whenever the active session switches
+  useEffect(() => {
+    if (
+      prevActiveSessionRef.current &&
+      prevActiveSessionRef.current !== currentSessionId
+    ) {
+      sideChatRef.current?.closePanel?.();
+    }
+    prevActiveSessionRef.current = currentSessionId;
+  }, [currentSessionId]);
   
   // Handle panel state changes
-  const handlePanelStateChange = (isOpen) => {
+  const handlePanelStateChange = useCallback((isOpen) => {
     setIsPanelOpen(isOpen);
-  };
+  }, []);
+
+  // Animate the split pane open / closed when the side chat toggles
+  useEffect(() => {
+    const panel = sidePanelRef.current;
+    if (!panel) return;
+    if (isPanelOpen) {
+      panel.resize(lastSideSize.current);
+    } else if (!panel.isCollapsed()) {
+      panel.collapse();
+    }
+  }, [isPanelOpen]);
 
   const handleClearChat = async () => {
     if (
       window.confirm("Are you sure you want to clear the conversation history?")
     ) {
+      sideChatRef.current?.closePanel?.();
       await clearChatHistory();
-    }
-  };
-
-  const handleNewChat = () => {
-    const newSessionId = startNewSession();
-    if (newSessionId) {
-      navigate(`/chat/${newSessionId}`);
-    }
-    // Clear input via MainChat ref if needed
-    if (mainChatRef.current) {
-      mainChatRef.current.clearInput();
+      navigate("/chat", { replace: true });
     }
   };
 
@@ -119,6 +144,7 @@ const Chat = () => {
           role: msg.role,
           content: msg.content,
           timestamp: new Date(msg.timestamp),
+          aiModel: msg.aiModel,
           isError: false,
         })),
         sideThreadId: latestSelection.sideThreadId,
@@ -173,43 +199,74 @@ const Chat = () => {
     }
   };
   return (
-    <div className="h-full">
-      {" "}
-      {/* Fill available space without forcing scroll */}
-      {/* Main container with fixed height and three sections */}
-      <div className="mx-auto h-full flex bg-gray-50 shadow-lg">
-        {/* Chat history sidebar - hidden on mobile */}
-        <div className="hidden lg:block">
+    <div className="h-screen supports-[height:100dvh]:h-dvh w-full overflow-hidden">
+      <div className="mx-auto flex h-full bg-[#f7f7f5]">
+        {/* Resizable chat history sidebar - hidden on mobile */}
+        <div className="hidden h-full lg:flex">
           <ChatHistory />
         </div>
 
-        {/* Chat area with right panel layout */}
-        <div
-          className={`flex flex-1 chat-container ${
-            isPanelOpen ? "panel-open" : ""
-          }`}        >          {/* Main chat area */}
-          <MainChat
-            ref={mainChatRef}
-            onThreadClick={handleThreadClick}
-            hasThreads={hasThreads}
-            onClearChat={handleClearChat}
-            onSummaryOpen={handleSummaryOpen}
-            isPanelOpen={isPanelOpen}
-          />
-
-          {/* Empty container for the right panel that becomes visible when needed */}
-          <div
-            className={`ask-panel-container ${isPanelOpen ? "panel-open" : ""}`}
+        {/* Resizable split: main chat | side chat */}
+        <div className="flex-1 min-w-0">
+          <PanelGroup
+            direction="horizontal"
+            className={`chat-panel-group ${isDragging ? "is-dragging" : ""}`}
           >
-            <SideChat
-              ref={sideChatRef}
-              onSubmit={handleFollowupSubmit}
-              isPanel={true}
-              onPanelStateChange={handlePanelStateChange}
+            <Panel
+              id="main-chat"
+              order={1}
+              defaultSize={100}
+              minSize={30}
+              className={`chat-panel main-panel ${isPanelOpen ? "side-open" : ""}`}
+            >
+              <MainChat
+                ref={mainChatRef}
+                onThreadClick={handleThreadClick}
+                hasThreads={hasThreads}
+                onClearChat={handleClearChat}
+                onSummaryOpen={handleSummaryOpen}
+                onOpenMobileSidebar={() => setIsMobileSidebarOpen(true)}
+              />
+            </Panel>
+
+            <PanelResizeHandle
+              className={`resize-handle ${isPanelOpen ? "" : "is-hidden"}`}
+              onDragging={setIsDragging}
+              disabled={!isPanelOpen}
             />
-          </div>
+
+            <Panel
+              id="side-chat"
+              order={2}
+              ref={sidePanelRef}
+              defaultSize={0}
+              minSize={25}
+              maxSize={60}
+              collapsible
+              collapsedSize={0}
+              onResize={(size) => {
+                if (size > 0) lastSideSize.current = size;
+              }}
+              onCollapse={() => sideChatRef.current?.closePanel?.()}
+              className={`chat-panel side-panel ${isPanelOpen ? "is-open" : ""}`}
+            >
+              <SideChat
+                ref={sideChatRef}
+                onSubmit={handleFollowupSubmit}
+                isPanel={true}
+                onPanelStateChange={handlePanelStateChange}
+              />
+            </Panel>
+          </PanelGroup>
         </div>
       </div>
+
+      {/* Mobile navigation / chat history drawer */}
+      <MobileSidebar
+        isOpen={isMobileSidebarOpen}
+        onClose={() => setIsMobileSidebarOpen(false)}
+      />
+
       {/* Chat Summary Modal */}
       <ChatSummary
         sessionId={currentSessionId}

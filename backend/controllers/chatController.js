@@ -561,11 +561,26 @@ async function getSummary(req, res) {
       });
     }
     const sideThreadsMap = new Map();
+    const unlinkedSideMessages = [];
+    const mainMessageIds = new Set(mainMessages.map((m) => m._id.toString()));
     for (const sideMessage of sideMessages) {
-      const key = sideMessage.linkedToMessageId.toString();
-      if (!sideThreadsMap.has(key)) sideThreadsMap.set(key, []);
-      sideThreadsMap.get(key).push(sideMessage);
+      const key = sideMessage.linkedToMessageId
+        ? sideMessage.linkedToMessageId.toString()
+        : null;
+      if (key && mainMessageIds.has(key)) {
+        if (!sideThreadsMap.has(key)) sideThreadsMap.set(key, []);
+        sideThreadsMap.get(key).push(sideMessage);
+      } else {
+        unlinkedSideMessages.push(sideMessage);
+      }
     }
+    const formatSideMessage = (sideMessage) => {
+      const selectedSnippet = sideMessage.selectedText
+        ? ` (on "${sideMessage.selectedText.replace(/\s+/g, " ").trim().slice(0, 140)}")`
+        : "";
+      const label = `↳ [Side Thread${selectedSnippet} - ${sideMessage.role}]`;
+      return `${label}: ${sideMessage.content}`;
+    };
     const finalFormattedMessages = [];
     for (const mainMessage of mainMessages) {
       if (mainMessage.role === "user")
@@ -576,13 +591,24 @@ async function getSummary(req, res) {
       if (sideThreadsMap.has(linkedId)) {
         const sideThreadMessages = sideThreadsMap.get(linkedId);
         for (const sideMessage of sideThreadMessages) {
-          const label = `↳ [Side Thread - ${sideMessage.role}]`;
-          const formatted = `${label}: ${sideMessage.content}`;
-          finalFormattedMessages.push(formatted);
+          finalFormattedMessages.push(formatSideMessage(sideMessage));
         }
       }
     }
+    for (const orphanSide of unlinkedSideMessages) {
+      finalFormattedMessages.push(formatSideMessage(orphanSide));
+    }
     const inputToSummarizer = finalFormattedMessages.join("\n\n");
+    const sideUserQueryCount = sideMessages.filter((m) => m.role === "user").length;
+    const sideThreadInstructions =
+      sideUserQueryCount > 0
+        ? `   - MANDATORY SIDE-CHAT REQUIREMENT: This session includes ${sideUserQueryCount} side-chat follow-up question(s) (marked with "↳ [Side Thread ...]"). You MUST include EVERY SINGLE side-chat query and its answer—do NOT omit them or silently merge them into the main bullets!
+   - Under each topic that has related side-chat messages, add a "#### 🔍 Side Chat Queries & Clarifications" subsection formatted as:
+     - **Highlighted Text:** "[the selected text snippet, if shown]"
+       **Side Chat Query:** [the student's side-chat question]
+       **Clarification:** [clear, concise answer from the side chat]
+     (Omit the "Highlighted Text" line only if no snippet was provided. Every one of the ${sideUserQueryCount} side-chat queries MUST appear under its relevant topic.)`
+        : `   - There are no side-chat threads in this session, so do not add an empty doubts/side-chat subsection.`;
     let summary;
     let error = null;
     try {
@@ -592,33 +618,33 @@ async function getSummary(req, res) {
             role: "user",
             parts: [
               {
-                text: `Summarize this chat between a user and an AI assistant. The conversation includes main messages and side threads (follow-up questions indicated by "↳ [Side Thread]" prefix).
+                text: `You are StudyGenie, an expert academic study assistant. Create a well-structured, revision-ready study summary from the following conversation between a student (User) and an AI tutor (Assistant). Messages prefixed with "↳ [Side Thread ...]" are side-chat follow-up questions where the student highlighted a specific part of an answer to ask a question.
 
-                  Your task:
-                  1. Organize by topic with clear headings (e.g., "1. Topic Name")
-                  2. For each topic, include:
-                     - Brief summary of key points
-                     - A "🔍 User Doubts & Clarifications" section for related side threads
-                  3. Format like this:
-                  ---
-                  ### 1. [Topic Name]
-                  - Main points discussed
-                  🔍 *User Doubts & Clarifications*:
-                  - Question: [user query]  
-                    Clarification: [answer]
-                  ---
+Your task:
+1. Start with a concise, descriptive top-level title: "# [Study Session Title]"
+2. Add a "## Session Overview" section (2-3 sentences summarizing what was studied and the core learning goals).
+3. Organize the material by topic using numbered headings: "### 1. [Topic Name]", "### 2. [Topic Name]", etc.
+4. Under each topic:
+   - Summarize key concepts, definitions, formulas, mechanisms, or comparisons using clear bullet points, **bold** key terms, and inline \`code\` where appropriate.
+   - Include concise code blocks or Markdown comparison tables when they were central to the explanation.
+${sideThreadInstructions}
+5. Conclude with a "## Key Takeaways" section containing 3-5 high-impact revision bullet points.
 
-                  Keep it concise but complete. Focus on what matters, not raw chat logs.
+Formatting rules:
+- Output clean GitHub-Flavored Markdown directly (do NOT wrap the entire response in a \`\`\`markdown code fence).
+- Focus on accurate, high-signal study notes while strictly preserving every side-chat query and clarification.
 
-                  Here's the conversation:
-                  ${inputToSummarizer}`,
+Conversation to summarize:
+${inputToSummarizer}`,
               },
             ],
           },
         ],
-        { temperature: 0.3, maxOutputTokens: 1000 }
+        { temperature: 0.3, maxOutputTokens: 8192 }
       );
-      summary = summaryResponse.candidates[0].content.parts[0].text;
+      summary =
+        summaryResponse.text ||
+        summaryResponse.candidates?.[0]?.content?.parts?.[0]?.text;
     } catch (summaryError) {
       console.error("Summary generation error:", summaryError);
       summary =

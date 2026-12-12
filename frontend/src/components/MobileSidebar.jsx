@@ -1,8 +1,10 @@
-import React, { useContext } from 'react';
+import { useContext } from 'react';
+import PropTypes from 'prop-types';
 import { Link, useNavigate } from 'react-router-dom';
 import { AuthContext } from '../context/authContext';
 import { ChatContext } from '../context/chatContext';
 import { FiX, FiUser, FiMessageSquare, FiSettings, FiLogOut, FiPlusCircle, FiTrash2, FiFileText } from 'react-icons/fi';
+import BrandLogo from './BrandLogo';
 
 const MobileSidebar = ({ isOpen, onClose }) => {
   const { isAuthenticated, user, logout } = useContext(AuthContext);
@@ -80,25 +82,25 @@ const MobileSidebar = ({ isOpen, onClose }) => {
       {/* Overlay */}
       {isOpen && (
         <div 
-          className="fixed inset-0 bg-black bg-opacity-50 z-40 lg:hidden"
+          className="fixed inset-0 bg-black/50 backdrop-blur-[1px] z-40 lg:hidden"
           onClick={onClose}
         />
       )}
       
       {/* Sidebar */}
-      <div className={`fixed top-0 left-0 h-full w-80 bg-white shadow-lg transform transition-transform duration-300 ease-in-out z-50 lg:hidden ${
+      <div className={`fixed top-0 left-0 h-full w-80 max-w-[85vw] flex flex-col bg-[#f9f9f8] border-r border-gray-200 shadow-xl transform transition-transform duration-300 ease-in-out z-50 lg:hidden ${
         isOpen ? 'translate-x-0' : '-translate-x-full'
       }`}>
         {/* Header */}
-        <div className="flex items-center justify-between p-4 bg-indigo-600 text-white">
-          <Link to="/" className="text-xl font-bold" onClick={onClose}>
-            StudyGenie
-          </Link>
+        <div className="flex h-12 items-center justify-between px-4 border-b border-gray-200">
+          <BrandLogo onClick={onClose} />
           <button 
+            type="button"
             onClick={onClose}
-            className="p-2 hover:bg-indigo-700 rounded-md transition-colors"
+            className="p-2 text-gray-500 hover:bg-gray-200/70 hover:text-gray-900 rounded-lg transition-colors"
+            aria-label="Close sidebar"
           >
-            <FiX size={20} />
+            <FiX size={18} />
           </button>
         </div>
 
@@ -226,6 +228,11 @@ const MobileSidebar = ({ isOpen, onClose }) => {
       </div>
     </>
   );
+};
+
+MobileSidebar.propTypes = {
+  isOpen: PropTypes.bool.isRequired,
+  onClose: PropTypes.func.isRequired,
 };
 
 export default MobileSidebar;

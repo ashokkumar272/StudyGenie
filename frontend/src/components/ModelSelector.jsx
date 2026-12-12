@@ -67,17 +67,26 @@ const ModelSelector = ({ selectedModel, onModelChange, className = "" }) => {
       }
     };
 
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") setIsOpen(false);
+    };
+
     window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
+    if (isOpen) document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, [isOpen]);
 
   return (
     <div className={`relative ${className}`} ref={containerRef}>
       <button
+        type="button"
         onClick={handleToggle}
-        className="flex items-center gap-2 px-3 py-2 bg-white/95 hover:bg-white border border-gray-200 rounded-lg shadow-sm transition-all duration-200 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-indigo-500/20 text-sm min-w-[140px]"
+        className="flex items-center gap-2 px-3 h-9 rounded-lg transition-colors hover:bg-gray-200/60 focus:outline-none text-sm"
       >
-        <div className="text-indigo-600">
+        <div className="text-gray-600 [&>svg]:w-4 [&>svg]:h-4">
           {selectedModelData?.icon}
         </div>
         <span className="text-gray-700 font-medium truncate flex-1 text-left">
@@ -106,13 +115,14 @@ const ModelSelector = ({ selectedModel, onModelChange, className = "" }) => {
             dropdownPosition === "top" 
               ? "bottom-full mb-1" 
               : "top-full mt-1"
-          } left-0 w-full min-w-[280px] bg-white rounded-lg shadow-lg border border-gray-200 z-20 overflow-hidden max-h-64 overflow-y-auto`}>
+          } left-0 w-full min-w-[280px] bg-white rounded-xl shadow-[0_8px_30px_rgba(0,0,0,0.08)] border border-gray-200 z-20 overflow-hidden max-h-64 overflow-y-auto`}>
             {models.map((model) => (
               <button
+                type="button"
                 key={model.id}
                 onClick={() => handleModelSelect(model.id)}
                 className={`w-full px-3 py-3 text-left hover:bg-gray-50 transition-colors duration-150 flex items-start gap-3 ${
-                  selectedModel === model.id ? 'bg-indigo-50 border-r-2 border-indigo-500' : ''
+                  selectedModel === model.id ? 'bg-gray-50' : ''
                 }`}
               >
                 <div className={`mt-0.5 ${selectedModel === model.id ? 'text-indigo-600' : 'text-gray-400'}`}>

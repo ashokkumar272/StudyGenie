@@ -1,18 +1,25 @@
-import React, { useState, useEffect, useContext } from 'react';
+import { useState, useEffect, useContext, useCallback } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { ChatContext } from '../context/chatContext';
 import { AuthContext } from '../context/authContext';
 import api from '../utils/api';
 import MarkdownRenderer from '../components/MarkdownRenderer';
 import { generateSummaryPDFLazy } from '../utils/pdfLazyLoader';
-import { FiFileText, FiDownload, FiArrowLeft, FiLoader, FiMessageSquare } from 'react-icons/fi';
+import {
+  FiFileText,
+  FiDownload,
+  FiArrowLeft,
+  FiLoader,
+  FiMessageSquare,
+  FiRefreshCw,
+} from 'react-icons/fi';
 
 const SummaryPage = () => {
   const { sessionId } = useParams();
   const navigate = useNavigate();
   const { isAuthenticated } = useContext(AuthContext);
-  const { getChatSummary } = useContext(ChatContext);
-    const [summaryData, setSummaryData] = useState(null);
+  const { getChatSummary, chatSessions } = useContext(ChatContext);
+  const [summaryData, setSummaryData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState(null);
@@ -24,14 +31,7 @@ const SummaryPage = () => {
     }
   }, [isAuthenticated, navigate]);
 
-  // Load summary on component mount
-  useEffect(() => {
-    if (isAuthenticated && sessionId) {
-      handleGenerateSummary();
-    }
-  }, [isAuthenticated, sessionId]);
-
-  const handleGenerateSummary = async () => {
+  const handleGenerateSummary = useCallback(async () => {
     if (!sessionId) {
       setError('No session ID provided');
       setLoading(false);
@@ -49,7 +49,14 @@ const SummaryPage = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [sessionId, getChatSummary]);
+
+  // Load summary on component mount
+  useEffect(() => {
+    if (isAuthenticated && sessionId) {
+      handleGenerateSummary();
+    }
+  }, [isAuthenticated, sessionId, handleGenerateSummary]);
 
   const handleForceRegenerate = async () => {
     if (!sessionId) return;
@@ -73,12 +80,23 @@ const SummaryPage = () => {
   };
   const handleDownloadSummary = async () => {
     if (!summaryData) return;
-    
+
     try {
       setDownloading(true);
-      await generateSummaryPDFLazy(summaryData);
-    } catch (error) {
-      console.error('Download failed:', error);
+      const matchedSession = chatSessions?.find((s) => s._id === sessionId);
+      const sessionTitle =
+        matchedSession?.firstMessage &&
+        matchedSession.firstMessage !== 'New conversation'
+          ? matchedSession.firstMessage
+          : undefined;
+      await generateSummaryPDFLazy({
+        ...summaryData,
+        sessionId: summaryData.sessionId || sessionId,
+        sessionTitle,
+      });
+    } catch (downloadErr) {
+      console.error('Download failed:', downloadErr);
+      setError('Failed to generate PDF download');
     } finally {
       setDownloading(false);
     }
@@ -141,32 +159,81 @@ const SummaryPage = () => {
             </div>
           )}
 
-          {summaryData && (
-            <div className="p-6">
-              {/* AI Generated Summary */}
-              <div className="mb-8">
-                <div className="flex items-center justify-between mb-6">
-                  <h2 className="text-xl font-bold text-gray-900">AI Generated Summary</h2>
-                  <button
-                    onClick={handleDownloadSummary}
-                    disabled={downloading}
-                    className="flex items-center gap-2 bg-gray-100 hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed px-4 py-2 rounded-lg transition-colors"
-                    title="Download as PDF"
-                  >
-                    <FiDownload size={16} className={downloading ? 'animate-bounce' : ''} />
-                    {downloading ? 'Generating PDF...' : 'Download PDF'}
-                  </button>
+          {summaryData && !loading && (
+            <div className="p-6 space-y-6">
+              {/* Summary Statistics */}
+              {typeof summaryData.totalMainMessages === 'number' && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="bg-indigo-50/70 border border-indigo-100 p-4 rounded-lg">
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-indigo-900/70">
+                      Main Messages
+                    </h3>
+                    <p className="text-2xl font-bold text-indigo-600 mt-1">
+                      {summaryData.totalMainMessages}
+                    </p>
+                  </div>
+                  <div className="bg-purple-50/70 border border-purple-100 p-4 rounded-lg">
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-purple-900/70">
+                      Side Chat Messages
+                    </h3>
+                    <p className="text-2xl font-bold text-purple-600 mt-1">
+                      {summaryData.totalSideMessages ?? 0}
+                    </p>
+                  </div>
+                  <div className="bg-amber-50/70 border border-amber-100 p-4 rounded-lg">
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-amber-900/70">
+                      Threads with Side Chats
+                    </h3>
+                    <p className="text-2xl font-bold text-amber-600 mt-1">
+                      {summaryData.mainThreadsWithSideThreads ?? 0}
+                    </p>
+                  </div>
                 </div>
-                <div className="bg-gray-50 p-6 rounded-lg border">
+              )}
+
+              {/* AI Generated Summary */}
+              <div>
+                <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                  <h2 className="text-xl font-bold text-gray-900">AI Study Summary</h2>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={handleForceRegenerate}
+                      disabled={loading}
+                      className="flex items-center gap-1.5 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 disabled:opacity-50 px-3.5 py-2 rounded-lg text-sm font-medium transition-colors"
+                      title="Regenerate study summary"
+                    >
+                      <FiRefreshCw size={15} />
+                      Regenerate
+                    </button>
+                    <button
+                      onClick={handleDownloadSummary}
+                      disabled={downloading}
+                      className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-50 disabled:cursor-not-allowed px-4 py-2 rounded-lg text-sm font-medium shadow-xs transition-colors"
+                      title="Download formatted PDF study summary"
+                    >
+                      <FiDownload size={16} className={downloading ? 'animate-bounce' : ''} />
+                      {downloading ? 'Generating PDF...' : 'Download PDF'}
+                    </button>
+                  </div>
+                </div>
+                <div className="bg-gray-50 p-6 rounded-lg border border-gray-200">
                   <div className="prose max-w-none">
                     <MarkdownRenderer content={summaryData.summary} />
                   </div>
                 </div>
               </div>
 
-              {/* Metadata: Only show sessionId */}
-              <div className="text-sm text-gray-500 border-t pt-4">
-                <p>Session ID: <code className="ml-2 bg-gray-100 px-2 py-1 rounded text-xs">{sessionId}</code></p>
+              {/* Metadata */}
+              <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-gray-500 border-t pt-4">
+                <p>
+                  Session ID:{' '}
+                  <code className="ml-1 bg-gray-100 px-2 py-1 rounded text-xs">
+                    {sessionId}
+                  </code>
+                </p>
+                {summaryData.generatedAt && (
+                  <p>Generated on {new Date(summaryData.generatedAt).toLocaleString()}</p>
+                )}
               </div>
             </div>
           )}

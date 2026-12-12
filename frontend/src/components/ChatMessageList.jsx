@@ -1,10 +1,9 @@
-import React from "react";
 import ChatMessage from "./ChatMessage";
 import PropTypes from "prop-types";
 
 const ChatMessageList = ({ messages, onThreadClick, hasThreads, showThreadIcon, variant = "main" }) => {
   return (
-    <div className="space-y-0">
+    <div className="py-4">
       {messages.map((msg, index) => (
         <ChatMessage
           key={msg._id || msg.id || index}
@@ -12,6 +11,7 @@ const ChatMessageList = ({ messages, onThreadClick, hasThreads, showThreadIcon, 
           onThreadClick={onThreadClick}
           hasThreads={hasThreads ? hasThreads(msg._id || msg.id) : false}
           showThreadIcon={showThreadIcon}
+          isError={Boolean(msg.isError)}
           variant={variant}
         />
       ))}

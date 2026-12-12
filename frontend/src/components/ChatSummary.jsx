@@ -1,16 +1,33 @@
-import React, { useState, useContext } from 'react';
+import { useState, useEffect, useContext } from 'react';
+import PropTypes from 'prop-types';
 import { ChatContext } from '../context/chatContext';
 import api from '../utils/api';
 import MarkdownRenderer from './MarkdownRenderer';
 import { generateSummaryPDFLazy } from '../utils/pdfLazyLoader';
-import { FiFileText, FiDownload, FiX, FiLoader, FiShare2, FiExternalLink } from 'react-icons/fi';
+import {
+  FiFileText,
+  FiDownload,
+  FiX,
+  FiLoader,
+  FiShare2,
+  FiExternalLink,
+  FiRefreshCw,
+} from 'react-icons/fi';
 
 const ChatSummary = ({ sessionId, isOpen, onClose }) => {
-  const { getChatSummary } = useContext(ChatContext);  const [summaryData, setSummaryData] = useState(null);
+  const { getChatSummary, chatSessions } = useContext(ChatContext);
+  const [summaryData, setSummaryData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState(null);
   const [copySuccess, setCopySuccess] = useState(false);
+
+  // Clear stale summary whenever the active session changes
+  useEffect(() => {
+    setSummaryData(null);
+    setError(null);
+    setCopySuccess(false);
+  }, [sessionId]);
 
   const handleGenerateSummary = async () => {
     if (!sessionId) {
@@ -31,14 +48,42 @@ const ChatSummary = ({ sessionId, isOpen, onClose }) => {
     }
   };  const handleDownloadSummary = async () => {
     if (!summaryData) return;
-    
+
     try {
       setDownloading(true);
-      await generateSummaryPDFLazy(summaryData);
-    } catch (error) {
-      console.error('Download failed:', error);
+      const matchedSession = chatSessions?.find((s) => s._id === sessionId);
+      const sessionTitle =
+        matchedSession?.firstMessage &&
+        matchedSession.firstMessage !== 'New conversation'
+          ? matchedSession.firstMessage
+          : undefined;
+      await generateSummaryPDFLazy({
+        ...summaryData,
+        sessionId: summaryData.sessionId || sessionId,
+        sessionTitle,
+      });
+    } catch (downloadErr) {
+      console.error('Download failed:', downloadErr);
+      setError('Failed to generate PDF download');
     } finally {
       setDownloading(false);
+    }
+  };
+
+  const handleRegenerateSummary = async () => {
+    if (!sessionId || loading) return;
+    try {
+      setLoading(true);
+      setError(null);
+      await api.delete(`/api/chat/summary/${sessionId}`);
+      setSummaryData(null);
+      const data = await getChatSummary(sessionId);
+      setSummaryData(data);
+    } catch (regenErr) {
+      console.error('Error regenerating summary:', regenErr);
+      setError('Failed to regenerate summary');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -61,7 +106,7 @@ const ChatSummary = ({ sessionId, isOpen, onClose }) => {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 bg-black/50 backdrop-blur-[1px] z-50 flex items-center justify-center p-4">
       <div className="bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] flex flex-col">        {/* Header */}
         <div className="flex items-center justify-between p-4 bg-gray-50 shadow-sm rounded-t-lg">
           <div className="flex items-center gap-2">
@@ -155,11 +200,11 @@ const ChatSummary = ({ sessionId, isOpen, onClose }) => {
                     </button>                    <button
                       onClick={handleDownloadSummary}
                       disabled={downloading}
-                      className="flex items-center gap-2 bg-gray-100 hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed px-3 py-1 rounded-lg transition-colors text-sm"
-                      title="Download as PDF"
+                      className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-50 disabled:cursor-not-allowed px-3.5 py-1.5 rounded-lg transition-colors text-sm font-medium shadow-xs"
+                      title="Download formatted PDF study summary"
                     >
                       <FiDownload size={14} className={downloading ? 'animate-bounce' : ''} />
-                      {downloading ? 'Generating...' : 'Download PDF'}
+                      {downloading ? 'Generating PDF...' : 'Download PDF'}
                     </button>
                   </div>
                 </div>
@@ -202,27 +247,15 @@ const ChatSummary = ({ sessionId, isOpen, onClose }) => {
                       </p>
                     )}
                   </div>
-                  {summaryData.cached && (
-                    <button
-                      onClick={async () => {
-                        try {
-                          // Invalidate cache first
-                          await api.delete(`/api/chat/summary/${sessionId}`);
-                          // Clear current data and regenerate
-                          setSummaryData(null);
-                          handleGenerateSummary();
-                        } catch (error) {
-                          console.error('Error regenerating summary:', error);
-                          setError('Failed to regenerate summary');
-                        }
-                      }}
-                      disabled={loading}
-                      className="px-3 py-1 bg-gray-100 hover:bg-gray-200 disabled:opacity-50 rounded text-xs transition-colors"
-                      title="Force regenerate summary"
-                    >
-                      🔄 Regenerate
-                    </button>
-                  )}
+                  <button
+                    onClick={handleRegenerateSummary}
+                    disabled={loading}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-gray-200 hover:bg-gray-100 disabled:opacity-50 rounded-lg text-xs font-medium text-gray-700 transition-colors"
+                    title="Regenerate AI study summary"
+                  >
+                    <FiRefreshCw size={12} className={loading ? 'animate-spin' : ''} />
+                    Regenerate
+                  </button>
                 </div>
               </div>
             </div>
@@ -239,6 +272,12 @@ const ChatSummary = ({ sessionId, isOpen, onClose }) => {
       </div>
     </div>
   );
+};
+
+ChatSummary.propTypes = {
+  sessionId: PropTypes.string,
+  isOpen: PropTypes.bool.isRequired,
+  onClose: PropTypes.func.isRequired,
 };
 
 export default ChatSummary;

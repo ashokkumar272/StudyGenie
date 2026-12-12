@@ -1,5 +1,6 @@
-import React from "react";
+import { useState } from "react";
 import PropTypes from "prop-types";
+import { Copy, Check, MessagesSquare } from "lucide-react";
 import MarkdownRenderer from "./MarkdownRenderer";
 
 const ChatMessage = ({
@@ -9,121 +10,101 @@ const ChatMessage = ({
   showThreadIcon = false,
   isLoading = false,
   isError = false,
-  maxWidth = "80%",
   variant = "main",
 }) => {
-  const formatTime = (timestamp) => {
-    const date = new Date(timestamp);
-    return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  };
+  const [copied, setCopied] = useState(false);
+  const isUser = message.role === "user";
+  const isPanel = variant === "panel";
 
-  const renderContent = () => {
-    if (isLoading) {
-      return (
-        <div className="flex items-center gap-2">
-          <div className="w-4 h-4 border-2 border-t-indigo-500 border-r-indigo-500 border-b-transparent border-l-transparent rounded-full animate-spin"></div>
-          <p className="text-gray-500">Thinking...</p>
-        </div>
-      );
-    }
-    
-    if (message.role === "assistant") {
-      return (
-        <div className={`selectable-text w-full min-w-0 ${variant === 'panel' ? 'overflow-visible' : ''}`}>
-          <MarkdownRenderer content={message.content} variant={variant} />
-        </div>
-      );
-    }
+  const formatTime = (timestamp) =>
+    new Date(timestamp).toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
 
-    return <p className="break-words overflow-wrap-anywhere">{message.content}</p>;
-  };
-  const getMessageClasses = () => {
-    const baseClasses = "rounded-xl p-3 relative min-w-0 break-words transition-all duration-300 ease-out";
-    
-    if (variant === "main") {
-      if (message.role === "assistant") {
-        return `${baseClasses} w-full bg-gradient-to-br from-white to-gray-50 border border-gray-100 shadow-[0_4px_12px_rgba(0,0,0,0.03)] hover:shadow-[0_6px_16px_rgba(0,0,0,0.05)] ${
-          isLoading ? "opacity-80" : ""
-        }`;
-      } else {
-        return `${baseClasses} bg-gradient-to-r from-indigo-600 to-purple-600 text-white max-w-[90%] hover:from-indigo-700 hover:to-purple-700 ${
-          isLoading ? "opacity-80" : ""
-        }`;
-      }
-    }
-
-    // Panel variant
-    if (message.role === "assistant") {
-      return `${baseClasses} w-full bg-white border border-gray-100 shadow-sm ${
-        isError ? "bg-red-50 border-red-100" : ""
-      } ${isLoading ? "animate-pulse" : ""}`;
-    } else {
-      return `${baseClasses} bg-gradient-to-r from-indigo-500 to-purple-500 text-white max-w-[85%] shadow-sm`;
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(message.content);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch (err) {
+      console.error("Failed to copy message:", err);
     }
   };
-  const getContainerClasses = () => {
-    return `flex ${message.role === "user" ? "justify-end" : "justify-start"} mb-4 last:mb-0`;
-  };
 
-  const getTimestampClasses = () => {
-    return `text-xs mt-2 ${
-      message.role === "user" ? "text-indigo-100" : "text-gray-400"
-    }`;
-  };
+  // Shared centered reading column
+  const column = `w-full mx-auto px-4 ${isPanel ? "" : "max-w-3xl"}`;
 
-  return (
-    <div className={getContainerClasses()}>
-      <div
-        className={getMessageClasses()}
-        data-role={message.role}
-        data-message-id={message._id || message.id}
-        data-content={message.content}
-        style={{
-          maxWidth: variant === "main" && message.role === "user" ? maxWidth : "none",
-        }}
-      >
-        {/* Thread icon */}
-        {variant === "main" &&
-          message.role === "assistant" &&
-          showThreadIcon &&
-          hasThreads && (
-            <button
-              onClick={() => onThreadClick && onThreadClick(message)}
-              className="absolute -top-2 -right-2 bg-white border border-gray-200 rounded-full p-1.5 shadow-md hover:shadow-lg hover:scale-105 transition-all duration-200 z-10"
-              title="View side thread"
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                className="w-4 h-4 text-gray-600"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.3" />
-              </svg>
-            </button>
-          )}
+  const actionBtn =
+    "inline-flex h-7 w-7 items-center justify-center rounded-md text-gray-400 transition-colors hover:bg-gray-200/60 hover:text-gray-700";
 
-        {renderContent()}
-
-        <div className={getTimestampClasses()}>
-          <div className="flex items-center gap-2">
-            <span>{formatTime(message.timestamp)}</span>
-            {message.role === "assistant" && message.aiModel && (
-              <span className={`text-xs px-1.5 py-0.5 rounded-md font-medium ${
-                message.aiModel === 'azure-openai' 
-                  ? 'bg-blue-100 text-blue-700 border border-blue-200' 
-                  : 'bg-purple-100 text-purple-700 border border-purple-200'
-              }`}>
-                {message.aiModel === 'azure-openai' ? 'GPT-4.1' : 'Gemini'}
-              </span>
-            )}
-          </div>
+  if (isUser) {
+    return (
+      <div className={`${column} flex justify-end py-2`}>
+        <div
+          className="max-w-[85%] min-w-0 whitespace-pre-wrap break-words rounded-3xl bg-indigo-50 px-4 py-2.5 text-[15px] leading-6 text-gray-900"
+          data-role="user"
+          data-message-id={message._id || message.id}
+        >
+          {message.content}
         </div>
       </div>
+    );
+  }
+
+  return (
+    <div className={`group ${column} py-3`}>
+      <div
+        className="relative min-w-0 break-words"
+        data-role="assistant"
+        data-message-id={message._id || message.id}
+        data-content={message.content}
+      >
+        {isLoading ? (
+          <p className="text-sm text-gray-500 animate-pulse">Thinking…</p>
+        ) : isError || message.isError ? (
+          <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
+            {message.content}
+          </div>
+        ) : (
+          <div className="selectable-text w-full min-w-0">
+            <MarkdownRenderer content={message.content} variant={variant} />
+          </div>
+        )}
+      </div>
+
+      {/* Action bar – revealed on hover/focus; thread shortcut stays visible */}
+      {!isLoading && (
+        <div className="mt-1 flex h-7 items-center gap-0.5 -ml-1.5">
+          <div className="flex items-center gap-0.5 transition-opacity duration-150 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-within:opacity-100">
+            <button
+              type="button"
+              onClick={handleCopy}
+              className={actionBtn}
+              title={copied ? "Copied" : "Copy"}
+              aria-label="Copy response"
+            >
+              {copied ? <Check size={15} /> : <Copy size={15} />}
+            </button>
+            <span className="ml-1 text-xs text-gray-400 select-none">
+              {formatTime(message.timestamp)}
+              {message.aiModel &&
+                ` · ${message.aiModel === "azure-openai" ? "GPT-4.1" : "Gemini"}`}
+            </span>
+          </div>
+          {!isPanel && showThreadIcon && hasThreads && (
+            <button
+              type="button"
+              onClick={() => onThreadClick && onThreadClick(message)}
+              className="ml-1 inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs text-indigo-600 transition-colors hover:bg-indigo-50"
+              title="View side thread"
+            >
+              <MessagesSquare size={14} />
+              Side chat
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 };
@@ -138,13 +119,14 @@ ChatMessage.propTypes = {
       PropTypes.string,
       PropTypes.instanceOf(Date),
     ]).isRequired,
+    aiModel: PropTypes.string,
+    isError: PropTypes.bool,
   }).isRequired,
   onThreadClick: PropTypes.func,
   hasThreads: PropTypes.bool,
   showThreadIcon: PropTypes.bool,
   isLoading: PropTypes.bool,
   isError: PropTypes.bool,
-  maxWidth: PropTypes.string,
   variant: PropTypes.oneOf(["main", "panel"]),
 };
 

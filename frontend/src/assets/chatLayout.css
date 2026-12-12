@@ -12,7 +12,7 @@
   
   .ask-panel-container.panel-open {
     position: fixed;
-    top: 56px; /* Account for mobile header height */
+    top: 0;
     left: 0;
     right: 0;
     bottom: 0;

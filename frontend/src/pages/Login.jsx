@@ -1,8 +1,8 @@
-import React, { useState, useContext } from 'react';
+import { useState, useContext } from 'react';
 import { AuthContext } from '../context/authContext';
 import { ChatContext } from '../context/chatContext';
 import { Link, useNavigate } from 'react-router-dom';
-import api from '../utils/api';
+import BrandLogo from '../components/BrandLogo';
 
 const Login = () => {
   const { login, error, clearError, loading } = useContext(AuthContext);
@@ -38,7 +38,8 @@ const Login = () => {
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-md w-full space-y-8">
-        <div>
+        <div className="flex flex-col items-center">
+          <BrandLogo size="md" />
           <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900">
             Sign in to your account
           </h2>
@@ -98,7 +99,7 @@ const Login = () => {
           
           <div className="text-sm text-center">
             <Link to="/register" className="font-medium text-indigo-600 hover:text-indigo-500">
-              Don't have an account? Sign up
+              Don&apos;t have an account? Sign up
             </Link>
           </div>
         </form>
