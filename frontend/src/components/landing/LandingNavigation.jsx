@@ -1,24 +1,23 @@
-import React, { useState } from 'react';
-import { motion } from 'framer-motion';
-import { useNavigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ArrowRight, Menu, X } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
+import BrandLogo from '../BrandLogo';
 
 const LandingNavigation = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
 
-  const handleGetStarted = () => {
-    if (isAuthenticated) {
-      navigate('/chat');
-    } else {
-      navigate('/register');
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') setIsMenuOpen(false);
+    };
+    if (isMenuOpen) {
+      document.addEventListener('keydown', handleKeyDown);
     }
-  };
-
-  const handleSignIn = () => {
-    navigate('/login');
-  };
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [isMenuOpen]);
 
   const scrollToSection = (sectionId) => {
     const element = document.getElementById(sectionId);
@@ -29,138 +28,123 @@ const LandingNavigation = () => {
   };
 
   const navItems = [
-    { label: 'Features', action: () => scrollToSection('features') },
-    { label: 'How It Works', action: () => scrollToSection('how-it-works') },
-    { label: 'Technology', action: () => scrollToSection('technology') },
-    { label: 'Testimonials', action: () => scrollToSection('testimonials') },
+    { label: 'Workspace', id: 'workspace' },
+    { label: 'How it works', id: 'how-it-works' },
+    { label: 'Capabilities', id: 'features' },
+    { label: 'Use cases', id: 'use-cases' },
   ];
 
   return (
-    <motion.nav 
-      className="fixed top-0 left-0 right-0 z-50 bg-white/80 backdrop-blur-md border-b border-gray-200"
-      initial={{ opacity: 0, y: -20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.6 }}
-    >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex justify-between items-center py-4">
-          {/* Logo */}
-          <motion.div 
-            className="flex items-center space-x-2"
-            whileHover={{ scale: 1.05 }}
-          >
-            <div className="w-8 h-8 bg-gradient-to-r from-blue-500 to-purple-500 rounded-lg flex items-center justify-center">
-              <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.746 0 3.332.477 4.5 1.253v13C19.832 18.477 18.246 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-              </svg>
-            </div>
-            <span className="text-xl font-bold text-gray-900">StudyGenie</span>
-          </motion.div>
-
-          {/* Desktop Navigation */}
-          <div className="hidden md:flex items-center space-x-8">
+    <header className="sticky top-0 z-40 border-b border-stone-200/80 bg-[#f7f7f5]/90 backdrop-blur-md">
+      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-5 sm:px-6">
+        <div className="flex items-center gap-6">
+          <BrandLogo size="sm" />
+          <span className="hidden h-4 w-px bg-stone-200 md:block" aria-hidden="true" />
+          <nav className="hidden items-center gap-6 md:flex" aria-label="Primary">
             {navItems.map((item) => (
               <button
-                key={item.label}
-                onClick={item.action}
-                className="text-gray-600 hover:text-blue-600 transition-colors duration-200 font-medium"
+                key={item.id}
+                type="button"
+                onClick={() => scrollToSection(item.id)}
+                className="cursor-pointer text-[13.5px] font-medium text-stone-600 transition-colors hover:text-[#141413]"
+              >
+                {item.label}
+              </button>
+            ))}
+          </nav>
+        </div>
+
+        <div className="hidden items-center gap-2.5 md:flex">
+          {!isAuthenticated ? (
+            <>
+              <Link
+                to="/login"
+                className="rounded-lg px-3 py-1.5 text-[13.5px] font-medium text-stone-600 transition-colors hover:bg-stone-200/50 hover:text-[#141413]"
+              >
+                Sign in
+              </Link>
+              <Link
+                to="/register"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#141413] px-3.5 py-1.5 text-[13.5px] font-medium text-[#faf9f6] shadow-xs transition-colors hover:bg-stone-800"
+              >
+                <span>Get started</span>
+                <ArrowRight size={14} />
+              </Link>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => navigate('/chat')}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#141413] px-3.5 py-1.5 text-[13.5px] font-medium text-[#faf9f6] shadow-xs transition-colors hover:bg-stone-800"
+            >
+              <span>Open workspace</span>
+              <ArrowRight size={14} />
+            </button>
+          )}
+        </div>
+
+        <button
+          type="button"
+          className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-stone-600 transition-colors hover:bg-stone-200/60 hover:text-[#141413] md:hidden"
+          onClick={() => setIsMenuOpen((prev) => !prev)}
+          aria-expanded={isMenuOpen}
+          aria-label={isMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+        >
+          {isMenuOpen ? <X size={18} /> : <Menu size={18} />}
+        </button>
+      </div>
+
+      {isMenuOpen && (
+        <div className="border-t border-stone-200/80 bg-[#f7f7f5] px-5 pb-5 pt-3 md:hidden">
+          <div className="flex flex-col gap-1">
+            {navItems.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => scrollToSection(item.id)}
+                className="rounded-lg px-2.5 py-2 text-left text-sm font-medium text-stone-700 transition-colors hover:bg-stone-200/60 hover:text-[#141413]"
               >
                 {item.label}
               </button>
             ))}
           </div>
 
-          {/* Desktop Auth Buttons */}
-          <div className="hidden md:flex items-center space-x-4">
+          <div className="mt-3 flex flex-col gap-2 border-t border-stone-200/80 pt-3">
             {!isAuthenticated ? (
               <>
-                <button
-                  onClick={handleSignIn}
-                  className="text-gray-600 hover:text-blue-600 transition-colors duration-200 font-medium"
+                <Link
+                  to="/login"
+                  onClick={() => setIsMenuOpen(false)}
+                  className="rounded-lg border border-stone-200 bg-white px-3.5 py-2 text-center text-sm font-medium text-stone-800 transition-colors hover:bg-stone-50"
                 >
-                  Sign In
-                </button>
-                <button
-                  onClick={handleGetStarted}
-                  className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition-colors duration-200 font-medium"
+                  Sign in
+                </Link>
+                <Link
+                  to="/register"
+                  onClick={() => setIsMenuOpen(false)}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#141413] px-3.5 py-2 text-sm font-medium text-[#faf9f6] transition-colors hover:bg-stone-800"
                 >
-                  Get Started
-                </button>
+                  <span>Create free account</span>
+                  <ArrowRight size={14} />
+                </Link>
               </>
             ) : (
               <button
-                onClick={() => navigate('/chat')}
-                className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition-colors duration-200 font-medium"
+                type="button"
+                onClick={() => {
+                  setIsMenuOpen(false);
+                  navigate('/chat');
+                }}
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#141413] px-3.5 py-2 text-sm font-medium text-[#faf9f6]"
               >
-                Go to App
+                <span>Open workspace</span>
+                <ArrowRight size={14} />
               </button>
             )}
           </div>
-
-          {/* Mobile Menu Button */}
-          <button
-            className="md:hidden p-2 rounded-lg hover:bg-gray-100 transition-colors duration-200"
-            onClick={() => setIsMenuOpen(!isMenuOpen)}
-          >
-            <svg className="w-6 h-6 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              {isMenuOpen ? (
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
-              ) : (
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 12h16M4 18h16" />
-              )}
-            </svg>
-          </button>
         </div>
-
-        {/* Mobile Menu */}
-        {isMenuOpen && (
-          <motion.div 
-            className="md:hidden border-t border-gray-200 py-4"
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.3 }}
-          >
-            <div className="flex flex-col space-y-4">
-              {navItems.map((item) => (
-                <button
-                  key={item.label}
-                  onClick={item.action}
-                  className="text-gray-600 hover:text-blue-600 transition-colors duration-200 font-medium text-left"
-                >
-                  {item.label}
-                </button>
-              ))}
-              <div className="border-t border-gray-200 pt-4 flex flex-col space-y-2">
-                {!isAuthenticated ? (
-                  <>
-                    <button
-                      onClick={handleSignIn}
-                      className="text-gray-600 hover:text-blue-600 transition-colors duration-200 font-medium text-left"
-                    >
-                      Sign In
-                    </button>
-                    <button
-                      onClick={handleGetStarted}
-                      className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition-colors duration-200 font-medium text-left"
-                    >
-                      Get Started
-                    </button>
-                  </>
-                ) : (
-                  <button
-                    onClick={() => navigate('/chat')}
-                    className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition-colors duration-200 font-medium text-left"
-                  >
-                    Go to App
-                  </button>
-                )}
-              </div>
-            </div>
-          </motion.div>
-        )}
-      </div>
-    </motion.nav>
+      )}
+    </header>
   );
 };
 

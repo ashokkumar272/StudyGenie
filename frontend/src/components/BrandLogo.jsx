@@ -1,13 +1,19 @@
 import PropTypes from 'prop-types';
 import { Link } from 'react-router-dom';
 
-const BrandLogo = ({ showText = true, size = 'sm', to = '/', onClick, className = '' }) => {
+const BrandLogo = ({
+  showText = true,
+  size = 'sm',
+  to = '/',
+  onClick,
+  className = '',
+}) => {
   const badgeSizes =
     size === 'md'
-      ? 'h-9 w-9 rounded-xl'
+      ? 'h-8 w-8 rounded-[9px]'
       : 'h-7 w-7 rounded-lg';
-  const iconSizes = size === 'md' ? 'h-5 w-5' : 'h-4 w-4';
-  const textSizes = size === 'md' ? 'text-xl' : 'text-[15px]';
+  const iconSizes = size === 'md' ? 'h-[18px] w-[18px]' : 'h-4 w-4';
+  const textSizes = size === 'md' ? 'text-[17px]' : 'text-[15px]';
 
   return (
     <Link
@@ -15,28 +21,31 @@ const BrandLogo = ({ showText = true, size = 'sm', to = '/', onClick, className 
       onClick={onClick}
       title="StudyGenie"
       aria-label="StudyGenie home"
-      className={`inline-flex min-w-0 items-center gap-2 rounded-lg transition-opacity hover:opacity-85 ${className}`}
+      className={`inline-flex min-w-0 items-center gap-2.5 rounded-lg transition-opacity hover:opacity-85 ${className}`}
     >
       <div
-        className={`${badgeSizes} flex flex-shrink-0 items-center justify-center bg-gradient-to-br from-indigo-600 to-purple-600 shadow-xs`}
+        className={`${badgeSizes} relative flex flex-shrink-0 items-center justify-center bg-[#18181b] shadow-xs ring-1 ring-inset ring-white/12`}
       >
         <svg
-          className={`${iconSizes} text-white`}
+          className={`${iconSizes} text-[#faf9f6]`}
           fill="none"
-          stroke="currentColor"
           viewBox="0 0 24 24"
           aria-hidden="true"
         >
           <path
+            stroke="currentColor"
             strokeLinecap="round"
             strokeLinejoin="round"
-            strokeWidth="2"
-            d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.746 0 3.332.477 4.5 1.253v13C19.832 18.477 18.246 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"
+            strokeWidth="1.85"
+            d="M12 6.5v12.5m0-12.5C10.8 5.65 9.2 5.2 7.5 5.2c-1.45 0-2.85.38-3.9 1.05v12.2c1.05-.67 2.45-1.05 3.9-1.05 1.7 0 3.3.45 4.5 1.6m0-12.5c1.2-.85 2.8-1.3 4.5-1.3 1.45 0 2.85.38 3.9 1.05v12.2c-1.05-.67-2.45-1.05-3.9-1.05-1.7 0-3.3.45-4.5 1.6"
           />
+          <circle cx="17.5" cy="9.2" r="1.6" fill="#818cf8" />
         </svg>
       </div>
       {showText && (
-        <span className={`truncate font-semibold tracking-tight text-gray-900 ${textSizes}`}>
+        <span
+          className={`truncate font-semibold tracking-[-0.02em] text-[#141413] ${textSizes}`}
+        >
           StudyGenie
         </span>
       )}

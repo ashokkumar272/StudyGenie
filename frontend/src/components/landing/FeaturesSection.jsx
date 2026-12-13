@@ -1,238 +1,210 @@
-import React, { useState } from 'react';
-import { motion } from 'framer-motion';
+import { Check, Download, ExternalLink, FileText, MessagesSquare } from 'lucide-react';
 
 const FeaturesSection = () => {
-  const [activeFeature, setActiveFeature] = useState(0);
-
-  const features = [
-    {
-      id: 0,
-      title: "Contextual Side-Threading System",
-      description: "Never lose track of your learning journey. Our intelligent side-threading system automatically organizes related conversations, keeping your studies structured and accessible.",
-      icon: (
-        <svg className="w-12 h-12 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-        </svg>
-      ),
-      demo: {
-        title: "Interactive Threading Demo",
-        content: "Watch as related topics automatically group together, creating a natural flow of learning that builds upon previous concepts."
-      }
-    },
-    {
-      id: 1,
-      title: "Intelligent Summary Generation",
-      description: "AI-powered summaries extract key insights from your learning sessions, creating comprehensive study materials that adapt to your learning style.",
-      icon: (
-        <svg className="w-12 h-12 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-        </svg>
-      ),
-      demo: {
-        title: "Smart Summary Preview",
-        content: "See how complex discussions are distilled into clear, actionable study notes with highlighted key concepts and connections."
-      }
-    },
-    {
-      id: 2,
-      title: "Professional PDF Export",
-      description: "Transform your learning sessions into polished, professional documents. Perfect for sharing with study groups or creating personal reference materials.",
-      icon: (
-        <svg className="w-12 h-12 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-        </svg>
-      ),
-      demo: {
-        title: "Export Preview",
-        content: "Generate beautifully formatted PDF documents with proper typography, syntax highlighting, and structured layouts."
-      }
-    },
-    {
-      id: 3,
-      title: "Responsive Cross-Device Experience",
-      description: "Seamlessly switch between desktop, tablet, and mobile devices. Your learning continues wherever you are with full synchronization.",
-      icon: (
-        <svg className="w-12 h-12 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
-        </svg>
-      ),
-      demo: {
-        title: "Cross-Device Sync",
-        content: "Start learning on your desktop, continue on your tablet, and review on your phone - all seamlessly synchronized."
-      }
-    }
-  ];
-
   return (
-    <section id="features" className="py-20 bg-white">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Section Header */}
-        <motion.div 
-          className="text-center mb-16"
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.6 }}
-        >
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-gray-900 mb-4">
-            Powerful Features for
-            <span className="block bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
-              Enhanced Learning
-            </span>
-          </h2>
-          <p className="text-lg text-gray-600 max-w-3xl mx-auto">
-            Discover how StudyGenie's advanced features transform the way you learn, 
-            making complex subjects accessible and organized.
+    <section id="features" className="scroll-mt-14 bg-[#f7f7f5] py-20 sm:py-24">
+      <div className="mx-auto max-w-6xl px-5 sm:px-6">
+        <div className="max-w-2xl">
+          <p className="font-mono-code text-xs uppercase tracking-[0.12em] text-stone-500">
+            Workspace capabilities
           </p>
-        </motion.div>
+          <h2 className="mt-3 text-3xl leading-[1.15] font-semibold tracking-[-0.025em] text-[#141413] sm:text-4xl">
+            Designed around how people actually read, question, and retain.
+          </h2>
+        </div>
 
-        {/* Features Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
-          {/* Feature List */}
-          <div className="space-y-6">
-            {features.map((feature, index) => (
-              <motion.div
-                key={feature.id}
-                className={`p-6 rounded-xl cursor-pointer transition-all duration-300 ${
-                  activeFeature === index 
-                    ? 'bg-gradient-to-r from-blue-50 to-purple-50 border-2 border-blue-200' 
-                    : 'bg-gray-50 border-2 border-transparent hover:border-gray-200'
-                }`}
-                onClick={() => setActiveFeature(index)}
-                initial={{ opacity: 0, x: -20 }}
-                whileInView={{ opacity: 1, x: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.6, delay: index * 0.1 }}
-                whileHover={{ scale: 1.02 }}
-              >
-                <div className="flex items-start space-x-4">
-                  <div className={`flex-shrink-0 p-3 rounded-lg ${
-                    activeFeature === index 
-                      ? 'bg-white shadow-md' 
-                      : 'bg-white'
-                  }`}>
-                    {feature.icon}
-                  </div>
-                  <div className="flex-1">
-                    <h3 className="text-xl font-semibold text-gray-900 mb-2">
-                      {feature.title}
-                    </h3>
-                    <p className="text-gray-600 leading-relaxed">
-                      {feature.description}
-                    </p>
-                  </div>
-                </div>
-              </motion.div>
-            ))}
-          </div>
-
-          {/* Feature Demo */}
-          <motion.div
-            className="bg-gradient-to-br from-gray-50 to-gray-100 rounded-2xl p-8 shadow-lg"
-            initial={{ opacity: 0, x: 20 }}
-            whileInView={{ opacity: 1, x: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.6 }}
-          >
-            <div className="mb-6">
-              <h3 className="text-2xl font-semibold text-gray-900 mb-2">
-                {features[activeFeature].demo.title}
+        {/* Asymmetric Bento Grid */}
+        <div className="mt-12 grid grid-cols-1 gap-5 lg:grid-cols-12">
+          {/* Card 1: Multi-tab side threads (7 cols) */}
+          <div className="flex flex-col justify-between rounded-2xl border border-stone-200/90 bg-white p-6 sm:p-7 lg:col-span-7">
+            <div>
+              <div className="flex items-center gap-2 text-xs font-medium text-indigo-700">
+                <MessagesSquare size={14} />
+                <span>Selection-anchored threads</span>
+              </div>
+              <h3 className="mt-2.5 text-xl font-semibold tracking-[-0.015em] text-[#141413]">
+                Multiple side tabs on a single explanation
               </h3>
-              <p className="text-gray-600">
-                {features[activeFeature].demo.content}
+              <p className="mt-2 max-w-xl text-sm leading-relaxed text-stone-600">
+                A dense answer often introduces three new concepts at once. Open a separate
+                tab for each highlighted excerpt, flip between them horizontally, and reopen
+                any thread later directly from the message indicator.
               </p>
             </div>
 
-            {/* Demo Visualization */}
-            <div className="bg-white rounded-xl p-6 shadow-inner">
-              {activeFeature === 0 && (
-                <div className="space-y-4">
-                  <div className="flex items-center space-x-3">
-                    <div className="w-3 h-3 bg-blue-500 rounded-full"></div>
-                    <div className="flex-1 bg-blue-50 rounded-lg p-3">
-                      <p className="text-sm text-blue-800">Main Topic: React Fundamentals</p>
-                    </div>
+            {/* UI Specimen: Selection tabs + quote */}
+            <div className="mt-6 overflow-hidden rounded-xl border border-stone-200/90 bg-[#f7f7f5]">
+              <div className="flex items-center gap-1.5 border-b border-stone-200/80 px-2.5 py-2 overflow-x-auto">
+                <div className="rounded-lg bg-white px-3 py-1.5 shadow-[inset_0_0_0_1px_#e5e5e0]">
+                  <p className="text-[11px] font-medium text-stone-900">
+                    &ldquo;Jacobian matrix J_f&rdquo;
+                  </p>
+                  <p className="text-[10px] text-stone-400">10:24 AM</p>
+                </div>
+                <div className="rounded-lg px-3 py-1.5 text-stone-500">
+                  <p className="text-[11px] font-medium">&ldquo;chain rule composition&rdquo;</p>
+                  <p className="text-[10px] text-stone-400">10:27 AM</p>
+                </div>
+                <div className="rounded-lg px-3 py-1.5 text-stone-500">
+                  <p className="text-[11px] font-medium">&ldquo;vanishing gradients&rdquo;</p>
+                  <p className="text-[10px] text-stone-400">10:31 AM</p>
+                </div>
+              </div>
+              <div className="p-3.5">
+                <div className="rounded-lg border border-stone-200 border-l-[3px] border-l-indigo-500 bg-white px-3 py-2 text-xs italic text-stone-600">
+                  &ldquo;…where the Jacobian matrix J_f collects all first-order partial
+                  derivatives of the layer output with respect to its inputs.&rdquo;
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Card 2: Model Switching (5 cols) */}
+          <div className="flex flex-col justify-between rounded-2xl border border-stone-200/90 bg-white p-6 sm:p-7 lg:col-span-5">
+            <div>
+              <span className="font-mono-code text-[11px] uppercase tracking-wider text-stone-400">
+                Multi-model session
+              </span>
+              <h3 className="mt-2.5 text-xl font-semibold tracking-[-0.015em] text-[#141413]">
+                Switch models mid-conversation
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-stone-600">
+                Use Gemini 2.5 Flash for fast concept mapping and broad overviews, then
+                switch to GPT-4.1 inside the exact same thread when you need rigorous code
+                review or step-by-step derivations.
+              </p>
+            </div>
+
+            {/* UI Specimen: Model selector dropdown */}
+            <div className="mt-6 rounded-xl border border-stone-200/90 bg-[#f9f9f8] p-3">
+              <div className="space-y-1 rounded-lg border border-stone-200/80 bg-white p-1.5 shadow-xs">
+                <div className="flex items-start justify-between rounded-md bg-stone-50 px-3 py-2.5">
+                  <div>
+                    <p className="text-xs font-semibold text-stone-900">
+                      Gemini 2.5 Flash
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-stone-500">
+                      Fast synthesis &amp; responsive follow-ups
+                    </p>
                   </div>
-                  <div className="ml-6 space-y-2">
-                    <div className="flex items-center space-x-3">
-                      <div className="w-2 h-2 bg-blue-300 rounded-full"></div>
-                      <div className="flex-1 bg-blue-25 rounded-lg p-2">
-                        <p className="text-xs text-blue-700">Components & Props</p>
-                      </div>
-                    </div>
-                    <div className="flex items-center space-x-3">
-                      <div className="w-2 h-2 bg-blue-300 rounded-full"></div>
-                      <div className="flex-1 bg-blue-25 rounded-lg p-2">
-                        <p className="text-xs text-blue-700">State Management</p>
-                      </div>
-                    </div>
+                  <Check size={14} className="mt-0.5 text-indigo-600" />
+                </div>
+                <div className="flex items-start justify-between rounded-md px-3 py-2.5">
+                  <div>
+                    <p className="text-xs font-semibold text-stone-900">GPT-4.1</p>
+                    <p className="mt-0.5 text-[11px] text-stone-500">
+                      Dense code analysis &amp; formal proofs
+                    </p>
                   </div>
                 </div>
-              )}
+              </div>
+            </div>
+          </div>
 
-              {activeFeature === 1 && (
-                <div className="space-y-4">
-                  <div className="bg-purple-50 rounded-lg p-4">
-                    <h4 className="font-semibold text-purple-800 mb-2">Key Concepts</h4>
-                    <ul className="text-sm text-purple-700 space-y-1">
-                      <li>• React components are reusable building blocks</li>
-                      <li>• Props allow data flow between components</li>
-                      <li>• State manages component data changes</li>
+          {/* Card 3: Session Summaries & PDF Export (7 cols) */}
+          <div className="flex flex-col justify-between rounded-2xl border border-stone-200/90 bg-white p-6 sm:p-7 lg:col-span-7">
+            <div>
+              <div className="flex items-center gap-2 text-xs font-medium text-stone-600">
+                <FileText size={14} className="text-indigo-600" />
+                <span>Summaries &amp; PDF export</span>
+              </div>
+              <h3 className="mt-2.5 text-xl font-semibold tracking-[-0.015em] text-[#141413]">
+                Turn messy Q&amp;A into structured review notes
+              </h3>
+              <p className="mt-2 max-w-xl text-sm leading-relaxed text-stone-600">
+                Generate a session summary whenever you finish a topic. StudyGenie pulls key
+                definitions, code blocks, and resolved side-thread questions into a clean
+                document you can view on its own page or download as a typeset PDF.
+              </p>
+            </div>
+
+            {/* UI Specimen: Study Sheet PDF preview */}
+            <div className="mt-6 rounded-xl border border-stone-200/90 bg-[#f2f1ed] p-4">
+              <div className="rounded-lg border border-stone-200 bg-white p-4 shadow-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-100 pb-3">
+                  <div>
+                    <p className="font-mono-code text-[10.5px] text-stone-400">
+                      SESSION SUMMARY · PDF READY
+                    </p>
+                    <p className="mt-0.5 text-sm font-semibold text-stone-900">
+                      Backpropagation &amp; Matrix Calculus Notes
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="inline-flex items-center gap-1 rounded-md border border-stone-200 px-2 py-1 text-[11px] font-medium text-stone-600">
+                      <ExternalLink size={11} />
+                      <span>Share link</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-md bg-[#141413] px-2.5 py-1 text-[11px] font-medium text-white">
+                      <Download size={11} />
+                      <span>Export PDF</span>
+                    </span>
+                  </div>
+                </div>
+
+                <div className="mt-3 grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
+                  <div>
+                    <p className="font-semibold text-stone-800">Core Takeaways</p>
+                    <ul className="mt-1 space-y-1 text-stone-600">
+                      <li>• Reverse-mode autodiff computes gradients in one backward pass</li>
+                      <li>• Intermediate activations are cached during forward evaluation</li>
                     </ul>
                   </div>
-                  <div className="bg-purple-25 rounded-lg p-3">
-                    <p className="text-xs text-purple-600">✨ AI-generated summary from your conversation</p>
+                  <div className="rounded-md bg-[#f9f9f8] p-2.5 ring-1 ring-stone-200/70">
+                    <p className="font-semibold text-stone-800">
+                      From your side threads (3)
+                    </p>
+                    <p className="mt-1 text-stone-600">
+                      Clarified Jacobian transpose shapes and why ReLU avoids saturation for
+                      positive pre-activations.
+                    </p>
                   </div>
                 </div>
-              )}
-
-              {activeFeature === 2 && (
-                <div className="space-y-4">
-                  <div className="bg-indigo-50 rounded-lg p-4">
-                    <div className="flex items-center space-x-2 mb-3">
-                      <svg className="w-5 h-5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                      </svg>
-                      <span className="font-semibold text-indigo-800">Study_Guide.pdf</span>
-                    </div>
-                    <div className="text-sm text-indigo-700">
-                      <p>• Professional formatting</p>
-                      <p>• Syntax highlighting</p>
-                      <p>• Organized sections</p>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {activeFeature === 3 && (
-                <div className="space-y-4">
-                  <div className="grid grid-cols-3 gap-4">
-                    <div className="bg-green-50 rounded-lg p-3 text-center">
-                      <svg className="w-6 h-6 text-green-600 mx-auto mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                      </svg>
-                      <p className="text-xs text-green-700">Desktop</p>
-                    </div>
-                    <div className="bg-green-50 rounded-lg p-3 text-center">
-                      <svg className="w-6 h-6 text-green-600 mx-auto mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
-                      </svg>
-                      <p className="text-xs text-green-700">Tablet</p>
-                    </div>
-                    <div className="bg-green-50 rounded-lg p-3 text-center">
-                      <svg className="w-6 h-6 text-green-600 mx-auto mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
-                      </svg>
-                      <p className="text-xs text-green-700">Mobile</p>
-                    </div>
-                  </div>
-                  <div className="bg-green-25 rounded-lg p-3 text-center">
-                    <p className="text-xs text-green-600">🔄 Seamless synchronization</p>
-                  </div>
-                </div>
-              )}
+              </div>
             </div>
-          </motion.div>
+          </div>
+
+          {/* Card 4: Resizable Split Workspace & Persistent History (5 cols) */}
+          <div className="flex flex-col justify-between rounded-2xl border border-stone-200/90 bg-white p-6 sm:p-7 lg:col-span-5">
+            <div>
+              <span className="font-mono-code text-[11px] uppercase tracking-wider text-stone-400">
+                Built for long sessions
+              </span>
+              <h3 className="mt-2.5 text-xl font-semibold tracking-[-0.015em] text-[#141413]">
+                Resizable panes &amp; persistent archive
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-stone-600">
+                Drag the divider between your main reading column and side thread to match
+                your screen, collapse the history rail when focusing, and pick up any past
+                session right where you stopped.
+              </p>
+            </div>
+
+            {/* UI Specimen: Split ratio visual + markdown support */}
+            <div className="mt-6 space-y-2.5 rounded-xl border border-stone-200/90 bg-[#f9f9f8] p-4">
+              <div className="flex items-center gap-1.5">
+                <div className="flex h-16 flex-[3] flex-col justify-between rounded-lg border border-stone-200 bg-white p-2.5">
+                  <span className="font-mono-code text-[10px] text-stone-400">
+                    MAIN · 60%
+                  </span>
+                  <span className="h-1.5 w-3/4 rounded-full bg-stone-200" />
+                </div>
+                <div className="h-10 w-1 rounded-full bg-indigo-500" />
+                <div className="flex h-16 flex-[2] flex-col justify-between rounded-lg border border-stone-200 bg-white p-2.5">
+                  <span className="font-mono-code text-[10px] text-indigo-600">
+                    SIDE · 40%
+                  </span>
+                  <span className="h-1.5 w-2/3 rounded-full bg-indigo-100" />
+                </div>
+              </div>
+              <div className="flex items-center justify-between px-0.5 text-[11.5px] text-stone-500">
+                <span>Syntax-highlighted code &amp; GFM tables</span>
+                <span className="font-mono-code text-[11px] text-stone-400">
+                  Desktop &amp; Mobile
+                </span>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </section>
