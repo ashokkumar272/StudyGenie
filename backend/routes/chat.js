@@ -19,8 +19,10 @@ router.get("/side-thread/:mainThreadId/:linkedToMessageId/:selectedTextHash?", a
 router.get("/side-thread-selections/:mainThreadId/:linkedToMessageId", authMiddleware, chatController.getSideThreadSelections);
 router.get("/side-threads/:mainThreadId", authMiddleware, chatController.getAllSideThreads);
 
-// Summary routes
+// Summary & revision quiz routes
 router.get("/summary/:sessionId", authMiddleware, chatController.getSummary);
 router.delete("/summary/:sessionId", authMiddleware, chatController.invalidateSummary);
+router.post("/quiz/:sessionId", authMiddleware, chatController.generateQuiz);
+router.get("/quiz/:sessionId", authMiddleware, chatController.generateQuiz);
 
 module.exports = router;

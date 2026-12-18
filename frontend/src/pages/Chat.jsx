@@ -6,6 +6,7 @@ import { ChatContext } from "../context/chatContext";
 import ChatHistory from "../components/ChatHistory";
 import SideChat from "../components/SideChat";
 import ChatSummary from "../components/ChatSummary";
+import QuizModal from "../components/QuizModal";
 import MainChat from "../components/MainChat";
 import MobileSidebar from "../components/MobileSidebar";
 
@@ -22,6 +23,7 @@ const Chat = () => {
   } = useContext(ChatContext);
   const [isPanelOpen, setIsPanelOpen] = useState(false);
   const [summaryOpen, setSummaryOpen] = useState(false);
+  const [quizOpen, setQuizOpen] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const sidePanelRef = useRef(null);
@@ -104,6 +106,10 @@ const Chat = () => {
     setSummaryOpen(true);
   };
 
+  const handleQuizOpen = () => {
+    setQuizOpen(true);
+  };
+
   // Check if a message has side threads
   const hasThreads = (messageId) => {
     return sideThreads.includes(messageId);
@@ -145,7 +151,7 @@ const Chat = () => {
           content: msg.content,
           timestamp: new Date(msg.timestamp),
           aiModel: msg.aiModel,
-          isError: false,
+          isError: Boolean(msg.isError),
         })),
         sideThreadId: latestSelection.sideThreadId,
       });
@@ -225,6 +231,7 @@ const Chat = () => {
                 hasThreads={hasThreads}
                 onClearChat={handleClearChat}
                 onSummaryOpen={handleSummaryOpen}
+                onQuizOpen={handleQuizOpen}
                 onOpenMobileSidebar={() => setIsMobileSidebarOpen(true)}
               />
             </Panel>
@@ -272,6 +279,17 @@ const Chat = () => {
         sessionId={currentSessionId}
         isOpen={summaryOpen}
         onClose={() => setSummaryOpen(false)}
+        onQuizOpen={() => {
+          setSummaryOpen(false);
+          setQuizOpen(true);
+        }}
+      />
+
+      {/* Revision Quiz Modal */}
+      <QuizModal
+        sessionId={currentSessionId}
+        isOpen={quizOpen}
+        onClose={() => setQuizOpen(false)}
       />
     </div>
   );
