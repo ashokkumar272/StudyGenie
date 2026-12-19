@@ -146,7 +146,7 @@ const SideChat = React.forwardRef(
                   content: msg.content,
                   timestamp: new Date(msg.timestamp),
                   aiModel: msg.aiModel,
-                  isError: false,
+                  isError: Boolean(msg.isError),
                 }))
               );
             } else {
@@ -188,8 +188,12 @@ const SideChat = React.forwardRef(
         setIsLoading(true);
 
         const activeSelection = selection;
+        const tempUserId = Date.now().toString();
+        const tempAiId = `${tempUserId}-ai`;
+        let hasStreamedChunk = false;
+
         const userMessage = {
-          id: Date.now().toString(),
+          id: tempUserId,
           role: "user",
           content: query,
           timestamp: new Date(),
@@ -202,19 +206,68 @@ const SideChat = React.forwardRef(
             linkedToMessageId: activeSelection.messageId,
             selectedText: activeSelection.text,
             userQuery: query,
+            onChunk: (_delta, accumulatedText) => {
+              if (!hasStreamedChunk) {
+                hasStreamedChunk = true;
+                setPanelMessages((prev) => [
+                  ...prev,
+                  {
+                    id: tempAiId,
+                    role: "assistant",
+                    content: accumulatedText,
+                    timestamp: new Date(),
+                    isError: false,
+                  },
+                ]);
+              } else {
+                setPanelMessages((prev) =>
+                  prev.map((m) =>
+                    m.id === tempAiId ? { ...m, content: accumulatedText } : m
+                  )
+                );
+              }
+            },
           });
 
-          if (response?.canceled) return;
+          if (response?.canceled) {
+            if (hasStreamedChunk) {
+              const updatedSelections = await fetchSideThreadSelections(
+                currentSessionId,
+                activeSelection.messageId
+              );
+              setSideThreadSelections(updatedSelections);
+            }
+            return;
+          }
 
-          const assistantMessage = {
-            id: response.messageId || `${Date.now()}-ai`,
-            role: "assistant",
-            content: response.message,
-            timestamp: new Date(),
-            aiModel: response.aiModel,
-            isError: false,
-          };
-          setPanelMessages((prev) => [...prev, assistantMessage]);
+          const finalId = response.messageId || tempAiId;
+          if (!hasStreamedChunk) {
+            setPanelMessages((prev) => [
+              ...prev,
+              {
+                id: finalId,
+                role: "assistant",
+                content: response.message,
+                timestamp: new Date(),
+                aiModel: response.aiModel,
+                isError: Boolean(response.isError),
+              },
+            ]);
+          } else {
+            setPanelMessages((prev) =>
+              prev.map((m) =>
+                m.id === tempAiId
+                  ? {
+                      ...m,
+                      id: finalId,
+                      content: response.message,
+                      aiModel: response.aiModel,
+                      isError: Boolean(response.isError),
+                    }
+                  : m
+              )
+            );
+          }
 
           // Refresh tabs so newly created selection threads appear immediately
           const updatedSelections = await fetchSideThreadSelections(
@@ -224,17 +277,19 @@ const SideChat = React.forwardRef(
           setSideThreadSelections(updatedSelections);
         } catch (error) {
           console.error("Error sending side thread message:", error);
-          setPanelMessages((prev) => [
-            ...prev,
-            {
-              id: `${Date.now()}-error`,
-              role: "assistant",
-              content:
-                "Sorry, there was an error processing your question. Please try again.",
-              timestamp: new Date(),
-              isError: true,
-            },
-          ]);
+          const errBubble = {
+            id: `${Date.now()}-error`,
+            role: "assistant",
+            content:
+              "Sorry, there was an error processing your question. Please try again.",
+            timestamp: new Date(),
+            isError: true,
+          };
+          setPanelMessages((prev) =>
+            hasStreamedChunk
+              ? prev.map((m) => (m.id === tempAiId ? errBubble : m))
+              : [...prev, errBubble]
+          );
         } finally {
           setIsLoading(false);
         }
@@ -273,7 +328,7 @@ const SideChat = React.forwardRef(
             content: msg.content,
             timestamp: new Date(msg.timestamp),
             aiModel: msg.aiModel,
-            isError: false,
+            isError: Boolean(msg.isError),
           }))
         );
       } catch (error) {
@@ -532,16 +587,17 @@ const SideChat = React.forwardRef(
 
                 <ChatMessageList messages={panelMessages} variant="panel" />
 
-                {isLoading && (
-                  <div className="flex items-center gap-2 px-4 py-3 text-sm text-gray-500">
-                    <span className="flex gap-1">
-                      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-gray-400 [animation-delay:-0.3s]" />
-                      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-gray-400 [animation-delay:-0.15s]" />
-                      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-gray-400" />
-                    </span>
-                    Thinking…
-                  </div>
-                )}
+                {isLoading &&
+                  panelMessages[panelMessages.length - 1]?.role !== "assistant" && (
+                    <div className="flex items-center gap-2 px-4 py-3 text-sm text-gray-500">
+                      <span className="flex gap-1">
+                        <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-gray-400 [animation-delay:-0.3s]" />
+                        <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-gray-400 [animation-delay:-0.15s]" />
+                        <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-gray-400" />
+                      </span>
+                      Thinking…
+                    </div>
+                  )}
                 <div ref={messagesEndRef} className="h-2" />
               </div>
 

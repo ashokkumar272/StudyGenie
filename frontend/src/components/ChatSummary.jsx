@@ -12,9 +12,10 @@ import {
   FiShare2,
   FiExternalLink,
   FiRefreshCw,
+  FiHelpCircle,
 } from 'react-icons/fi';
 
-const ChatSummary = ({ sessionId, isOpen, onClose }) => {
+const ChatSummary = ({ sessionId, isOpen, onClose, onQuizOpen }) => {
   const { getChatSummary, chatSessions } = useContext(ChatContext);
   const [summaryData, setSummaryData] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -182,6 +183,16 @@ const ChatSummary = ({ sessionId, isOpen, onClose }) => {
                 <div className="flex items-center justify-between mb-4">
                   <h3 className="text-lg font-semibold">AI Generated Summary</h3>
                   <div className="flex items-center gap-2">
+                    {onQuizOpen && (
+                      <button
+                        onClick={onQuizOpen}
+                        className="flex items-center gap-2 bg-amber-100 hover:bg-amber-200 text-amber-800 px-3 py-1 rounded-lg transition-colors text-sm font-medium"
+                        title="Take a 5-question quiz on this session"
+                      >
+                        <FiHelpCircle size={14} />
+                        Quiz Me
+                      </button>
+                    )}
                     <button
                       onClick={handleCopyLink}
                       className="flex items-center gap-2 bg-blue-100 hover:bg-blue-200 text-blue-700 px-3 py-1 rounded-lg transition-colors text-sm"
@@ -278,6 +289,7 @@ ChatSummary.propTypes = {
   sessionId: PropTypes.string,
   isOpen: PropTypes.bool.isRequired,
   onClose: PropTypes.func.isRequired,
+  onQuizOpen: PropTypes.func,
 };
 
 export default ChatSummary;

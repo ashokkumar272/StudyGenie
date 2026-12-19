@@ -1,6 +1,9 @@
 const express = require('express');
 const User = require('../models/user');
 const Message = require('../models/message');
+const ConversationMemory = require('../models/conversationMemory');
+const Summary = require('../models/summary');
+const StudentProfile = require('../models/studentProfile');
 const authMiddleware = require('../middleware/auth');
 
 const router = express.Router();
@@ -67,8 +70,13 @@ router.delete('/users/:userId', [authMiddleware, isAdmin], async (req, res) => {
   try {
     const userId = req.params.userId;
     
-    await User.findByIdAndDelete(userId);
-    await Message.deleteMany({ userId });
+    await Promise.all([
+      User.findByIdAndDelete(userId),
+      Message.deleteMany({ userId }),
+      ConversationMemory.deleteMany({ userId }),
+      Summary.deleteMany({ userId }),
+      StudentProfile.deleteMany({ userId }),
+    ]);
     
     res.json({ message: 'User deleted successfully' });
   } catch (error) {
@@ -84,7 +92,12 @@ router.delete('/messages/:userId', [authMiddleware, isAdmin], async (req, res) =
   try {
     const userId = req.params.userId;
     
-    await Message.deleteMany({ userId });
+    await Promise.all([
+      Message.deleteMany({ userId }),
+      ConversationMemory.deleteMany({ userId }),
+      Summary.deleteMany({ userId }),
+      StudentProfile.deleteMany({ userId }),
+    ]);
     
     res.json({ message: 'User messages deleted successfully' });
   } catch (error) {

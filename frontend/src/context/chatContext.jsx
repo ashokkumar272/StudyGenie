@@ -1,5 +1,6 @@
-import React, { createContext, useState, useEffect, useContext, useRef } from 'react';
+import React, { createContext, useState, useEffect, useContext, useRef, useCallback } from 'react';
 import api from '../utils/api';
+import { postSSE } from '../utils/streamApi';
 import { AuthContext } from './authContext';
 
 export const ChatContext = createContext();
@@ -167,68 +168,166 @@ export const ChatProvider = ({ children }) => {
     } finally {
       setLoading(false);
     }
-  };  // Send message to AI
+  };
+
+  // Send message to AI (streams via SSE)
   const sendMessage = async (content) => {
+    const tempUserId = Date.now().toString();
+    const tempAiId = `${tempUserId}-ai`;
+    let receivedAnyChunk = false;
+
     try {
-      // Validate content
       if (!content || content.trim() === '') {
         setError('Message content cannot be empty');
         return false;
       }
-      
+
       setError(null);
       setIsSending(true);
-      
-      // If no session exists, create a new one
+
       const sessionId = currentSessionId || Date.now().toString();
-      
       if (!currentSessionId) {
         currentSessionIdRef.current = sessionId;
         setCurrentSessionId(sessionId);
       }
-      
-      // Optimistically update UI with user message
+
       const userMessage = {
-        _id: Date.now().toString(),
+        _id: tempUserId,
         role: 'user',
         content,
         chatSessionId: sessionId,
         timestamp: new Date().toISOString()
       };
-      
       setMessages((prev) => [...prev, userMessage]);
-        // Send to API
+
       const controller = new AbortController();
       abortRef.current = controller;
-      const res = await api.post('/api/chat', { 
-        content, 
-        chatSessionId: sessionId,
-        aiModel: selectedAIModel
-      }, { signal: controller.signal });
-      
-      if (!res.data || !res.data.message) {
-        throw new Error('Invalid response from server');
-      }
-      
-      // Add AI response to messages
-      const aiMessage = {
-        _id: res.data.messageId || Date.now().toString() + '-ai',
-        role: 'assistant',
-        content: res.data.message,
-        chatSessionId: sessionId,
-        aiModel: res.data.aiModel || selectedAIModel,
-        timestamp: new Date().toISOString()
-      };
-      
-      setMessages((prev) => [...prev, aiMessage]);
-      
-      // Refresh chat sessions list in sidebar without reloading messages
+
+      let streamedText = '';
+      let streamHadError = false;
+
+      await postSSE(
+        '/api/chat',
+        {
+          content,
+          chatSessionId: sessionId,
+          aiModel: selectedAIModel,
+        },
+        {
+          signal: controller.signal,
+          onMeta: (meta) => {
+            if (meta?.userMessageId) {
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m._id === tempUserId ? { ...m, _id: meta.userMessageId } : m
+                )
+              );
+            }
+          },
+          onChunk: (delta) => {
+            streamedText += delta;
+            if (!receivedAnyChunk) {
+              receivedAnyChunk = true;
+              setMessages((prev) => [
+                ...prev,
+                {
+                  _id: tempAiId,
+                  role: 'assistant',
+                  content: streamedText,
+                  chatSessionId: sessionId,
+                  aiModel: selectedAIModel,
+                  timestamp: new Date().toISOString(),
+                },
+              ]);
+            } else {
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m._id === tempAiId ? { ...m, content: streamedText } : m
+                )
+              );
+            }
+          },
+          onDone: (done) => {
+            const finalText = done?.message || streamedText;
+            const finalId = done?.messageId || tempAiId;
+            const finalModel = done?.aiModel || selectedAIModel;
+            const finalIsError = Boolean(done?.isError);
+
+            if (!receivedAnyChunk) {
+              receivedAnyChunk = true;
+              setMessages((prev) => [
+                ...prev,
+                {
+                  _id: finalId,
+                  role: 'assistant',
+                  content: finalText,
+                  chatSessionId: sessionId,
+                  aiModel: finalModel,
+                  isError: finalIsError,
+                  timestamp: new Date().toISOString(),
+                },
+              ]);
+            } else {
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m._id === tempAiId
+                    ? {
+                        ...m,
+                        _id: finalId,
+                        content: finalText,
+                        aiModel: finalModel,
+                        isError: finalIsError,
+                      }
+                    : m
+                )
+              );
+            }
+          },
+          onError: (errPayload) => {
+            streamHadError = true;
+            const errMsg =
+              errPayload?.message ||
+              'Sorry, I encountered an error processing your request. Please try again.';
+            const errId = errPayload?.messageId || `${Date.now()}-error`;
+            if (!receivedAnyChunk) {
+              receivedAnyChunk = true;
+              setMessages((prev) => [
+                ...prev,
+                {
+                  _id: errId,
+                  role: 'assistant',
+                  content: errMsg,
+                  chatSessionId: sessionId,
+                  aiModel: selectedAIModel,
+                  isError: true,
+                  timestamp: new Date().toISOString(),
+                },
+              ]);
+            } else {
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m._id === tempAiId
+                    ? { ...m, _id: errId, content: errMsg, isError: true }
+                    : m
+                )
+              );
+            }
+          },
+        }
+      );
+
       fetchChatSessions({ reloadMessages: false });
-      
-      return true;
+      return !streamHadError;
     } catch (err) {
-      if (err?.code === 'ERR_CANCELED' || err?.name === 'CanceledError') {
-        return false; // stopped by the user
+      if (
+        err?.code === 'ERR_CANCELED' ||
+        err?.name === 'CanceledError' ||
+        err?.name === 'AbortError'
+      ) {
+        if (receivedAnyChunk) {
+          fetchChatSessions({ reloadMessages: false });
+        }
+        return false;
       }
       console.error('Send message error:', err);
       setError('Failed to send message. Please try again.');
@@ -331,10 +430,10 @@ export const ChatProvider = ({ children }) => {
       return null;
     }
   };  // Send follow-up question based on selected text
-  const sendFollowupQuestion = async ({ selectedText, originalAssistantMessage, userFollowupQuestion }) => {
+  const sendFollowupQuestion = async ({ selectedText, originalAssistantMessage, userFollowupQuestion, messageId }) => {
     try {
       // Validate content
-      if (!selectedText || !originalAssistantMessage || !userFollowupQuestion.trim()) {
+      if (!selectedText || (!messageId && !originalAssistantMessage) || !userFollowupQuestion.trim()) {
         setError('Missing information for follow-up question');
         return {
           messageId: Date.now().toString() + '-error',
@@ -362,20 +461,25 @@ export const ChatProvider = ({ children }) => {
         chatSessionId: sessionId,
         timestamp: new Date().toISOString(),
         selectedText,
-        fullAssistantMessage: originalAssistantMessage
+        linkedToMessageId: messageId || null,
       };
       
       setMessages((prev) => [...prev, userMessage]);
       
       try {
-        // Send to API
-        const res = await api.post('/api/chat/followup', { 
-          selectedText, 
-          originalAssistantMessage, 
+        // Improvement F: Send linkedToMessageId instead of duplicating full originalAssistantMessage
+        const payload = {
+          selectedText,
           userFollowupQuestion,
           chatSessionId: sessionId,
-          aiModel: selectedAIModel
-        });
+          aiModel: selectedAIModel,
+        };
+        if (messageId) {
+          payload.linkedToMessageId = messageId;
+        } else {
+          payload.originalAssistantMessage = originalAssistantMessage;
+        }
+        const res = await api.post('/api/chat/followup', payload);
         
         if (!res.data || !res.data.message) {
           throw new Error('Invalid response from server');
@@ -428,40 +532,78 @@ export const ChatProvider = ({ children }) => {
     } finally {
       setIsSending(false);
     }
-  };  // Send side thread message
-  const sendSideThreadMessage = async ({ mainThreadId, linkedToMessageId, selectedText, userQuery }) => {
+  };  // Send side thread message (streams via SSE)
+  const sendSideThreadMessage = async ({
+    mainThreadId,
+    linkedToMessageId,
+    selectedText,
+    userQuery,
+    onChunk,
+  }) => {
+    let streamedText = '';
     try {
       if (!mainThreadId || !linkedToMessageId || !selectedText || !userQuery.trim()) {
         throw new Error('Missing required information for side thread');
       }
-      
+
       const controller = new AbortController();
       sideAbortRef.current = controller;
-      const res = await api.post('/api/chat/side-thread', {
-        mainThreadId,
-        linkedToMessageId,
-        selectedText,
-        userQuery,
-        aiModel: selectedAIModel
-      }, { signal: controller.signal });
-      
-      if (!res.data || !res.data.message) {
-        throw new Error('Invalid response from server');
+
+      let donePayload = null;
+      let metaPayload = null;
+      let errPayload = null;
+
+      await postSSE(
+        '/api/chat/side-thread',
+        {
+          mainThreadId,
+          linkedToMessageId,
+          selectedText,
+          userQuery,
+          aiModel: selectedAIModel,
+        },
+        {
+          signal: controller.signal,
+          onMeta: (meta) => {
+            metaPayload = meta;
+          },
+          onChunk: (delta) => {
+            streamedText += delta;
+            onChunk?.(delta, streamedText);
+          },
+          onDone: (done) => {
+            donePayload = done;
+          },
+          onError: (err) => {
+            errPayload = err;
+          },
+        }
+      );
+
+      if (errPayload) {
+        throw new Error(errPayload.message || 'Side thread request failed');
       }
-      
-      // Refresh side threads list for the main thread
+
       await fetchSideThreads(mainThreadId);
-      
+
       return {
-        messageId: res.data.messageId,
-        message: res.data.message,
-        sideThreadId: res.data.sideThreadId,
-        userMessageId: res.data.userMessageId,
-        aiModel: res.data.aiModel || selectedAIModel
+        messageId: donePayload?.messageId,
+        message: donePayload?.message || streamedText,
+        sideThreadId: donePayload?.sideThreadId || metaPayload?.sideThreadId,
+        userMessageId: donePayload?.userMessageId || metaPayload?.userMessageId,
+        aiModel: donePayload?.aiModel || selectedAIModel,
+        isError: Boolean(donePayload?.isError),
       };
     } catch (err) {
-      if (err?.code === 'ERR_CANCELED' || err?.name === 'CanceledError') {
-        return { canceled: true };
+      if (
+        err?.code === 'ERR_CANCELED' ||
+        err?.name === 'CanceledError' ||
+        err?.name === 'AbortError'
+      ) {
+        if (streamedText.trim().length > 0) {
+          fetchSideThreads(mainThreadId);
+        }
+        return { canceled: true, partialText: streamedText };
       }
       console.error('Send side thread message error:', err);
       throw err;
@@ -470,7 +612,7 @@ export const ChatProvider = ({ children }) => {
     }
   };
   // Get chat summary for a session
-  const getChatSummary = async (sessionId) => {
+  const getChatSummary = useCallback(async (sessionId) => {
     try {
       if (!sessionId) {
         throw new Error('Session ID is required');
@@ -487,7 +629,25 @@ export const ChatProvider = ({ children }) => {
       console.error('Get chat summary error:', err);
       throw err;
     }
-  };
+  }, []);
+
+  // Generate 5-MCQ revision quiz from session summary + confusion points
+  const generateSessionQuiz = useCallback(
+    async (sessionId, options = {}) => {
+      if (!sessionId) {
+        throw new Error('Session ID is required');
+      }
+      const res = await api.post(`/api/chat/quiz/${sessionId}`, {
+        aiModel: selectedAIModel,
+        count: options.count || 5,
+      });
+      if (!res.data) {
+        throw new Error('Invalid response from server');
+      }
+      return res.data;
+    },
+    [selectedAIModel]
+  );
   // Clear error
   const clearError = () => {
     setError(null);
@@ -515,7 +675,8 @@ export const ChatProvider = ({ children }) => {
         fetchSessionMessages,
         deleteSession,
         startNewSession,
-        getChatSummary
+        getChatSummary,
+        generateSessionQuiz
       }}
     >
       {children}

@@ -6,6 +6,7 @@ import { ChatContext } from "../context/chatContext";
 import {
   Trash2,
   FileText,
+  GraduationCap,
   AlertCircle,
   X,
   MoreVertical,
@@ -27,6 +28,7 @@ const MainChat = React.forwardRef(
       hasThreads,
       onClearChat,
       onSummaryOpen,
+      onQuizOpen,
       onOpenMobileSidebar,
     },
     ref
@@ -124,6 +126,16 @@ const MainChat = React.forwardRef(
           </div>
 
           <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => onQuizOpen && onQuizOpen()}
+              className={`${iconBtnBase} hover:bg-indigo-50 hover:text-indigo-600`}
+              title="Quiz me on this session"
+              aria-label="Quiz me on this session"
+              disabled={!currentSessionId || messages.length === 0}
+            >
+              <GraduationCap size={18} />
+            </button>
             <button
               type="button"
               onClick={() => onSummaryOpen && onSummaryOpen()}
@@ -224,16 +236,17 @@ const MainChat = React.forwardRef(
                 showThreadIcon={true}
                 variant="main"
               />
-              {isSending && (
-                <div className="mx-auto flex w-full max-w-3xl items-center gap-2 px-4 py-3 text-sm text-gray-500">
-                  <span className="flex gap-1">
-                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-gray-400 [animation-delay:-0.3s]" />
-                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-gray-400 [animation-delay:-0.15s]" />
-                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-gray-400" />
-                  </span>
-                  Thinking…
-                </div>
-              )}
+              {isSending &&
+                messages[messages.length - 1]?.role !== "assistant" && (
+                  <div className="mx-auto flex w-full max-w-3xl items-center gap-2 px-4 py-3 text-sm text-gray-500">
+                    <span className="flex gap-1">
+                      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-gray-400 [animation-delay:-0.3s]" />
+                      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-gray-400 [animation-delay:-0.15s]" />
+                      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-gray-400" />
+                    </span>
+                    Thinking…
+                  </div>
+                )}
             </>
           )}
           <div ref={messagesEndRef} className="h-4" />
@@ -281,6 +294,7 @@ MainChat.propTypes = {
   hasThreads: PropTypes.func,
   onClearChat: PropTypes.func.isRequired,
   onSummaryOpen: PropTypes.func,
+  onQuizOpen: PropTypes.func,
   onOpenMobileSidebar: PropTypes.func,
 };
 

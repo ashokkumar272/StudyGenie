@@ -4,6 +4,7 @@ import { ChatContext } from '../context/chatContext';
 import { AuthContext } from '../context/authContext';
 import api from '../utils/api';
 import MarkdownRenderer from '../components/MarkdownRenderer';
+import QuizModal from '../components/QuizModal';
 import { generateSummaryPDFLazy } from '../utils/pdfLazyLoader';
 import {
   FiFileText,
@@ -12,6 +13,7 @@ import {
   FiLoader,
   FiMessageSquare,
   FiRefreshCw,
+  FiHelpCircle,
 } from 'react-icons/fi';
 
 const SummaryPage = () => {
@@ -22,6 +24,7 @@ const SummaryPage = () => {
   const [summaryData, setSummaryData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [downloading, setDownloading] = useState(false);
+  const [quizOpen, setQuizOpen] = useState(false);
   const [error, setError] = useState(null);
 
   // Redirect if not authenticated
@@ -197,6 +200,14 @@ const SummaryPage = () => {
                   <h2 className="text-xl font-bold text-gray-900">AI Study Summary</h2>
                   <div className="flex items-center gap-2">
                     <button
+                      onClick={() => setQuizOpen(true)}
+                      className="flex items-center gap-1.5 bg-amber-100 hover:bg-amber-200 text-amber-900 px-3.5 py-2 rounded-lg text-sm font-medium transition-colors"
+                      title="Quiz me on this study summary"
+                    >
+                      <FiHelpCircle size={15} />
+                      Quiz Me
+                    </button>
+                    <button
                       onClick={handleForceRegenerate}
                       disabled={loading}
                       className="flex items-center gap-1.5 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 disabled:opacity-50 px-3.5 py-2 rounded-lg text-sm font-medium transition-colors"
@@ -239,6 +250,12 @@ const SummaryPage = () => {
           )}
         </div>
       </div>
+
+      <QuizModal
+        sessionId={sessionId}
+        isOpen={quizOpen}
+        onClose={() => setQuizOpen(false)}
+      />
     </div>
   );
 };

@@ -57,6 +57,11 @@ const MessageSchema = new mongoose.Schema({
         enum: ['gemini', 'azure-openai'],
         default: null // null for user messages
     },
+    // Marks fallback/error assistant replies so they are excluded from LLM context
+    isError: {
+        type: Boolean,
+        default: false
+    },
     // Legacy fields for backward compatibility
     fullAssistantMessage: {
         type: String,
@@ -68,5 +73,9 @@ const MessageSchema = new mongoose.Schema({
         default: null
     }
 });
+
+// Compound indexes for main-chat window/compaction queries and side-thread lookups
+MessageSchema.index({ userId: 1, chatSessionId: 1, chatType: 1, timestamp: 1 });
+MessageSchema.index({ userId: 1, mainThreadId: 1, linkedToMessageId: 1, chatType: 1, timestamp: 1 });
 
 module.exports = mongoose.model('Message', MessageSchema);
