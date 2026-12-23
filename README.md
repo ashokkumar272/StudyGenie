@@ -32,6 +32,10 @@ flowchart TD
 
 The browser shows formatted text, while the server stores Markdown. The selection matcher maps rendered text back to source offsets so it can send a short excerpt around the question. If a phrase appears twice, the first match can be ambiguous.
 
+### Finish the lesson
+
+Generate revision notes after the follow-up. Check that they explain both the sorted-input requirement and the counterexample from the side chat. This is a way to check whether the two conversations remain connected when the lesson is summarized.
+
 ## Verification
 
 After installing dependencies, run these commands from the repository root with Node.js 22 or newer. The tests use local fixtures without provider keys or a database.
