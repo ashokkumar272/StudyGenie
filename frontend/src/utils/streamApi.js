@@ -1,4 +1,4 @@
-const API_BASE_URL = import.meta.env.VITE_API_URL || "";
+const API_BASE_URL = import.meta.env?.VITE_API_URL || "";
 
 /**
  * Sends a POST request expecting a Server-Sent Events (SSE) stream,
@@ -9,7 +9,7 @@ export async function postSSE(
   body,
   { signal, onMeta, onChunk, onDone, onError } = {}
 ) {
-  const token = localStorage.getItem("token");
+  const token = globalThis.localStorage?.getItem("token");
   const headers = {
     "Content-Type": "application/json",
     Accept: "text/event-stream",
@@ -86,7 +86,8 @@ export async function postSSE(
     while (true) {
       const { value, done } = await reader.read();
       if (done) break;
-      buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
+      // CR and LF may arrive in separate network reads.
+      buffer = (buffer + decoder.decode(value, { stream: true })).replace(/\r\n/g, "\n");
       let sepIdx;
       while ((sepIdx = buffer.indexOf("\n\n")) !== -1) {
         const block = buffer.slice(0, sepIdx);
@@ -102,5 +103,8 @@ export async function postSSE(
     reader.releaseLock();
   }
 
+  if (finalData === null) {
+    throw new Error("Reply interrupted. Please try again.");
+  }
   return finalData;
 }
