@@ -214,14 +214,14 @@ function normalizeMarkdownWithMap(str) {
 function findSelectionSpan(content, selectedText) {
   if (!content || !selectedText) return null;
 
+  const trimmedSel = selectedText.trim();
+  if (!trimmedSel) return null;
+
   // Fast path 1: exact match
   let exactIdx = content.indexOf(selectedText);
   if (exactIdx !== -1) {
     return { start: exactIdx, end: exactIdx + selectedText.length };
   }
-
-  const trimmedSel = selectedText.trim();
-  if (!trimmedSel) return null;
 
   // Fast path 2: trimmed exact match
   exactIdx = content.indexOf(trimmedSel);

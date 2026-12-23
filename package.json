@@ -1,11 +1,11 @@
 {
   "name": "backend",
   "version": "1.0.0",
-  "main": "index.js",
+  "main": "backend/index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node --test backend/selection.test.js frontend/stream.test.mjs",
     "start": "node backend/index.js",
-    "server": "nodemon index.js",
+    "server": "nodemon backend/index.js",
     "build": "npm install && npm install --prefix frontend --include=dev && npm run build --prefix frontend && node -e \"const fs=require('fs'); fs.rmSync('dist',{recursive:true,force:true}); fs.cpSync('frontend/dist','dist',{recursive:true})\""
   },
   "keywords": [],

@@ -1,55 +1,39 @@
-# StudyGenie 🎓
+# StudyGenie
 
-**Follow every tangent without losing your main thread.**
+**Ask a question inside an explanation without losing your place.** Highlight a passage to open a side conversation, then return to the lesson and turn both discussions into revision notes.
 
-StudyGenie is an AI-powered contextual study workspace built around how people actually read, question, and retain complex material. Instead of forcing every clarifying question into one endless chat scroll, StudyGenie lets you highlight any unfamiliar term, formula, or line of code to branch into an **anchored side chat**—then compiles your main lesson and every resolved doubt into **structured study notes**, **typeset PDF study sheets**, and **targeted revision quizzes**.
+[Open StudyGenie](https://studygenie-7fc7.onrender.com/) · [Run locally](#local-setup) · [Run tests](#verification)
 
-🔗 **[Live App](https://studygenie-7fc7.onrender.com/)** · 📂 **[GitHub Repository](https://github.com/ashokkumar272/StudyGenie)**
+![StudyGenie workspace with the lesson and a contextual side chat](frontend/public/screenshot.png)
 
-![StudyGenie Workspace](frontend/public/screenshot.png)
+## Try a side conversation
 
----
+1. Ask **“Explain binary search and why the array must be sorted.”**
+2. Select a phrase in the reply and ask **“What breaks if this condition is missing?”** in the side chat.
+3. Return to the main lesson and ask for a worked example. Reopen the side chat to revisit the clarification.
 
-## 💡 What User Problems Does StudyGenie Solve?
+~~~mermaid
+flowchart TD
+  A[Main lesson] --> B[Highlight a passage]
+  B --> C[Find its position in the original Markdown]
+  C --> D[Send the excerpt and follow-up to the tutor]
+  D --> E[Linked side conversation]
+  A --> F[Revision notes]
+  E --> F
+~~~
 
-Standard AI chatbots (ChatGPT, Gemini, Claude) are built as a **single linear stream**. That works well for quick one-off answers, but breaks down fast when you're trying to deeply learn a dense subject like distributed systems, calculus, organic chemistry, or algorithms:
+The browser shows formatted text, while the server stores Markdown. The selection matcher maps rendered text back to source offsets so it can send a short excerpt around the question. If a phrase appears twice, the first match can be ambiguous.
 
-### 1. "Tangent Overload" Derails Your Main Lesson
-* **The Problem:** A single AI explanation often introduces three or four unfamiliar concepts at once. In a normal chat, asking *"Wait, what does that symbol mean?"* or *"Why does this edge case hold?"* pushes your original explanation off-screen. Within ten minutes, you are scrolling up 80 lines trying to remember where you left off.
-* **How StudyGenie Solves It:** Treat side questions like **margin notes in a textbook**. Highlight any phrase or code block in an AI reply and click **Ask about this** to open a dedicated side-chat thread anchored directly to that passage—leaving your main explanation clean, visible, and uninterrupted.
+## Verification
 
-### 2. Scattered Chat Logs Are Terrible for Exam Revision
-* **The Problem:** When exam week arrives, raw AI chat transcripts are bloated with back-and-forth tangents and pleasantries. Worse, the subtle doubts you got stuck on are buried inside dozens of messages.
-* **How StudyGenie Solves It:** One-click **AI Study Summaries** reconcile your main conversation *and* every side-chat clarification into clean, topic-organized notes, which you can export as a **print-ready, vector-typeset PDF** complete with callout cards for your resolved doubts and key takeaways.
+After installing dependencies, run these commands from the repository root with Node.js 22 or newer. The tests use local fixtures without provider keys or a database.
 
-### 3. Passive Reading Creates an "Illusion of Competence"
-* **The Problem:** Reading a clear AI explanation *feels* like learning, so students move on without testing whether they actually retained the concepts that tripped them up.
-* **How StudyGenie Solves It:** StudyGenie automatically records **confusion points** whenever you ask a side-chat doubt and generates instant **Doubt-Targeted Revision Quizzes**—flagging questions crafted specifically *"From your doubts"* with immediate scoring and conceptual explanations.
+~~~sh
+npm test
+npm run build --prefix frontend
+~~~
 
-### 4. Generic AI Chats Forget How You Learn
-* **The Problem:** Most chat sessions start from zero—forgetting your academic level, preferred learning style, and recurring weak spots—or lock an entire conversation into a single AI model.
-* **How StudyGenie Solves It:** StudyGenie maintains a compact **Cross-Session Learner Profile** and **Rolling Session Memory** in the background, while allowing **mid-conversation model switching** between **Google Gemini 2.5 Flash** and **Azure OpenAI GPT-4.1** inside the exact same thread.
-
----
-
-## 🔄 Linear Chat vs. StudyGenie
-
-```text
-Standard Single-Stream Chat                 StudyGenie Branched Workspace
-───────────────────────────                 ─────────────────────────────
-1. Main Topic: Raft Consensus               1. Main Topic: Raft Consensus
-       │                                           ├── ↳ Side Tab: "strict majority quorum"
-       ▼                                           ├── ↳ Side Tab: "monotonic term numbers"
-2. Tangent: What is a quorum?                      └── ↳ Side Tab: "up-to-date log check"
-       │                                           │
-       ▼                                           ▼
-3. Sub-tangent: Even node splits?           2. Main Topic Continues: Log Replication
-       │                                           │
-       ▼                                           ▼
-4. "Scroll up 80 lines to resume..."        3. Compiled into 1 PDF Study Sheet + Quiz
-```
-
----
+The tests cover Markdown selections, blank selections, long excerpts, missing matches, split UTF-8 and line endings, interrupted replies, provider errors and JSON fallback. The walkthrough above separately exercises the running application with a configured database and model.
 
 ## ✨ Key Features
 
@@ -68,7 +52,7 @@ Standard Single-Stream Chat                 StudyGenie Branched Workspace
 * Automatic route-aware model optimization uses `gemini-2.5-flash-lite` and tuned thinking budgets for fast side-chat clarifications, background memory compaction, and quiz generation.
 
 ### 🗂️ Adaptive Session Memory & Cross-Session Learner Profile
-* **Rolling Context Compaction:** Long study sessions never lose early context or blow up token limits—older messages *and* their linked side-chat doubts are automatically compacted into structured `ConversationMemory`.
+* **Rolling Context Compaction:** Older messages and linked side conversations are summarized in `ConversationMemory`. Summaries can omit details.
 * **Persistent Learner Profile:** Incrementally learns your academic level, studied subjects, preferred explanation style, mastered topics, and weak areas needing reinforcement across sessions.
 
 ### 📝 Unified Study Summaries
@@ -121,7 +105,7 @@ Standard Single-Stream Chat                 StudyGenie Branched Workspace
 StudyGenie is engineered to keep AI tutoring accurate over long study sessions while keeping latency and token usage low:
 
 1. **Prefix-Cache-Friendly Prompt Assembly:** System prompts are ordered from most stable to most dynamic (*Static Tutor Persona → Cross-Session Learner Profile → Rolling Session Summary → Confusion Points & Side-Thread Digest*), maximizing LLM prompt-cache hits.
-2. **Lossless Sliding-Window Compaction:** Once unsummarized messages cross a threshold, a background non-blocking job folds older main messages *plus* their paired side-chat Q&As into `ConversationMemory` and updates `StudentProfile` in a single `gemini-2.5-flash-lite` JSON call.
+2. **Sliding-Window Compaction:** Once unsummarized messages cross a threshold, a background non-blocking job folds older main messages *plus* their paired side-chat Q&As into `ConversationMemory` and updates `StudentProfile` in a single `gemini-2.5-flash-lite` JSON call.
 3. **Fuzzy Markdown Selection Matching:** Highlighted DOM text is mapped back to raw Markdown source spans (stripping formatting tokens while preserving character index maps) to extract a balanced window around the exact passage you selected.
 4. **Content-Hash Summary Caching:** Session summaries hash every non-error main and side message (`SHA-256`) so revisiting summaries is instantaneous until new study activity occurs.
 
@@ -170,10 +154,10 @@ StudyGenie/
 
 ---
 
-## 🚀 Getting Started Locally
+## Local setup
 
 ### Prerequisites
-* **Node.js** v18+ and **npm**
+* **Node.js** v22+ and **npm**
 * **MongoDB** database URI (local instance or MongoDB Atlas)
 * **Google Gemini API Key** (and optionally **Azure OpenAI** credentials if using GPT-4.1)
 
