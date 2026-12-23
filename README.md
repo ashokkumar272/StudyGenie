@@ -4,13 +4,21 @@
 
 [Open StudyGenie](https://studygenie-7fc7.onrender.com/) · [Run locally](#local-setup) · [Run tests](#verification)
 
-![StudyGenie workspace with the lesson and a contextual side chat](frontend/public/screenshot.png)
+![A binary search lesson stays visible beside a side chat showing how an unsorted array can hide the answer](docs/screenshots/side-chat.png)
+
+*In this sample lesson, the student asks why sorting matters. The side chat shows how binary search can discard the answer on its first step.*
 
 ## Try a side conversation
 
 1. Ask **“Explain binary search and why the array must be sorted.”**
-2. Select a phrase in the reply and ask **“What breaks if this condition is missing?”** in the side chat.
-3. Return to the main lesson and ask for a worked example. Reopen the side chat to revisit the clarification.
+2. Highlight the sorting requirement in the reply and choose **Ask about this**.
+3. In the side panel, ask **“What breaks if the array is unsorted?”** Compare the two examples without scrolling back through the lesson.
+
+![Selecting “the array must be sorted” reveals the Ask about this button](docs/screenshots/ask-about-this.png)
+
+*Screenshots captured from the local React app with sample messages.*
+
+### How the selection reaches the tutor
 
 ~~~mermaid
 flowchart TD
